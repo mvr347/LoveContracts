@@ -62,7 +62,7 @@ class QuestSidebarTest {
     @Test void compactSidebarIncludesTitleGoalBarTimeAndRewardWithinLimit() {
         var objective = objective("story");
         var lines = QuestSidebarText.lines(objective, 2);
-        assertTrue(lines.size() <= 10, "compact sidebar should stay short: " + lines);
+        assertTrue(lines.size() <= 15, "compact sidebar should stay short: " + lines);
         assertTrue(lines.stream().anyMatch(s -> s.contains("Помощь деревне")));
         assertTrue(lines.stream().anyMatch(s -> s.contains("3") && s.contains("8")));
         assertTrue(lines.stream().anyMatch(s -> s.contains("\u2588")), "progress bar");

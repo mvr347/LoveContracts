@@ -36,23 +36,33 @@ public final class QuestSidebarText {
         lines.add("<white>" + oneLine(objective.name(), 24));
         String goal = objective.task();
         if (goal != null && !goal.isBlank()) {
+            blank(lines);
             lines.add("<green>\u27a4 Цель");
             for (String part : wrap(goal, 28, 2)) lines.add("<gray>" + part);
         }
         if (objective.required() > 1) {
+            blank(lines);
             lines.add("<green>\u2714 Сделано <white>" + objective.progress() + "<dark_gray>/<white>" + objective.required());
             lines.add(miniBar(objective.progress(), objective.required()));
         }
         if (objective.steps() > 1) {
+            blank(lines);
             lines.add("<aqua>\u2691 Этап <white>" + objective.step() + "<dark_gray>/<white>" + objective.steps());
         }
         if (objective.timeLeft() != null && !objective.timeLeft().isBlank()) {
+            if (objective.steps() <= 1) blank(lines);
             lines.add("<yellow>\u231b Осталось <white>" + objective.timeLeft());
         }
         if (others > 0) {
+            blank(lines);
             lines.add("<dark_gray>+ ещё поручений: " + others);
         }
         return List.copyOf(lines.subList(0, Math.min(15, lines.size())));
+    }
+
+    /** An empty line between sections; each has its own width so the board keeps them as separate lines. */
+    private static void blank(List<String> lines) {
+        lines.add(" ".repeat(1 + (int) lines.stream().filter(String::isBlank).count()));
     }
 
     /** A bar in brackets, 20 solid cells: green for done, dark for the rest. */
