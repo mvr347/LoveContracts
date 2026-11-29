@@ -66,7 +66,7 @@ public final class QuestSidebar implements Listener, AutoCloseable {
                             .map(line -> CoinFormat.component(player, line))
                             .toList();
                     leases.render(player.getUniqueId(),
-                            new ScoreboardService.Board(Component.text("Поручение", NamedTextColor.AQUA), lines), now);
+                            new ScoreboardService.Board(Component.text("\u2726 Поручение", NamedTextColor.GOLD), lines), now);
                 }
             } catch (RuntimeException error) {
                 leases.remove(player.getUniqueId());

@@ -738,6 +738,14 @@ public class NpcQuestManager implements Listener {
         return out;
     }
 
+    /** Plain (no item meta) items of a kind in the player's inventory: only these count for a hand-over. */
+    private static int plainCount(Player player, org.bukkit.Material material) {
+        int count = 0;
+        for (var item : player.getInventory().getStorageContents())
+            if (item != null && item.getType() == material && !item.hasItemMeta()) count += item.getAmount();
+        return count;
+    }
+
     private List<me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow.QuestLine> questLines(Player player, List<NpcQuest> quests) {
         var out = new ArrayList<me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow.QuestLine>();
         for (NpcQuest quest : quests) {
@@ -745,8 +753,12 @@ public class NpcQuestManager implements Listener {
             var step = progress == null ? null : quest.getStep(progress.getCurrentStep());
             String text = step != null && step.getDescription() != null && !step.getDescription().isBlank()
                     ? step.getDescription() : quest.getDisplayName();
+            int have = step != null && step.getType() == NpcQuestStep.Type.DELIVER_ITEM ? plainCount(player, step.getMaterial()) : -1;
+            // A hand-over cannot be started without the goods: the button is shown greyed out with what is missing.
+            boolean ready = have < 0 || have >= step.getCount();
+            String hint = ready ? "" : "У вас " + have + " из " + step.getCount();
             out.add(new me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow.QuestLine(quest.getId(),
-                    net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(text)));
+                    net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(text), ready, hint));
         }
         return out;
     }
@@ -1253,11 +1265,38 @@ public class NpcQuestManager implements Listener {
         if (!canInteract(player, npc)) return;
         if (plugin.getQuestSidebar() != null) plugin.getQuestSidebar().focus(player.getUniqueId(), "story:" + quest.getId());
         if (step.getTargetNpcKey() == null) { advanceStep(player, quest, List.of()); return; }
+        if (step.getType() == NpcQuestStep.Type.DELIVER_ITEM) {
+            openDelivery(player, quest, step, progress.getCurrentStep(), npc);
+            return;
+        }
         NpcDialogueNode node = step.dialogue(mood(player));
         if (node == null) node = new NpcDialogueNode("visit", List.of(step.getDescription()), List.of(
                 new NpcDialogueOption(step.getType() == NpcQuestStep.Type.DELIVER_ITEM ? "Передать припасы" : "Обсудить поручение", NpcDialogueOption.Action.COMPLETE_STEP, null),
                 new NpcDialogueOption("Позже", NpcDialogueOption.Action.CLOSE, null)));
         plugin.getNpcDialogueGUI().open(player, quest, node, npc, progress.getCurrentStep());
+    }
+
+    /**
+     * Hand-over of goods: a confirmation menu that says what is taken, never a dialogue. Without the goods nothing
+     * opens: the player gets one line saying what is missing.
+     */
+    private void openDelivery(Player player, NpcQuest quest, NpcQuestStep step, int stepIndex, dev.lovelace.lovecore.api.npc.NpcHandle npc) {
+        int have = plainCount(player, step.getMaterial());
+        String goods = step.getCount() + " \u00d7 " + me.lovelace.lovecontracts.util.ItemNames.name(step.getMaterial());
+        if (have < step.getCount()) {
+            tell(player, "<yellow>Нужно принести: <white>" + goods + "</white>. У вас <white>" + have + "</white>.</yellow>");
+            return;
+        }
+        var lines = new ArrayList<String>();
+        lines.add("<dark_gray>Передача припасов");
+        lines.add("  <white>" + goods);
+        lines.add("");
+        lines.add("<dark_gray>\u25aa <gray>Что произойдёт:");
+        lines.add("  <gray>Предметы будут забраны, поручение продвинется");
+        lines.add("");
+        lines.add("<gold>ЛКМ <dark_gray>\u2014 <gray>передать");
+        plugin.getContractBoard().confirmCustom(player, "<green>Передать припасы",
+                lines, () -> confirmStep(player, quest, stepIndex, npc), () -> { });
     }
 
     public void openOffer(Player player, String id) {
@@ -1290,7 +1329,7 @@ public class NpcQuestManager implements Listener {
             int count = 0;
             for (var item : player.getInventory().getStorageContents())
                 if (item != null && item.getType() == step.getMaterial() && !item.hasItemMeta()) count += item.getAmount();
-            if (count < step.getCount()) { player.sendMessage(mm.deserialize("<yellow>Нужны обычные предметы: " + step.getMaterial() + " × " + step.getCount() + ".</yellow>")); return; }
+            if (count < step.getCount()) { player.sendMessage(mm.deserialize("<yellow>Нужны обычные предметы: " + me.lovelace.lovecontracts.util.ItemNames.name(step.getMaterial()) + " × " + step.getCount() + ".</yellow>")); return; }
             if (pending.contains(lock(player.getUniqueId(), quest.getId()))) return;
             int surplus = Math.max(0, count - step.getCount());
             int remaining = step.getCount();
@@ -1512,8 +1551,11 @@ public class NpcQuestManager implements Listener {
         var progress = state(player, quest);
         if (progress == null) return;
         var step = quest.getStep(progress.getCurrentStep());
-        if (step != null) player.sendMessage(mm.deserialize("<yellow>Этап " + (progress.getCurrentStep() + 1)
-                + "/" + quest.TotalSteps() + ":</yellow> " + step.getDescription()));
+        if (step == null) return;
+        // A single-step task has no stages to count: "Этап 1/1" is noise.
+        String stage = quest.TotalSteps() > 1
+                ? "<yellow>Этап " + (progress.getCurrentStep() + 1) + "/" + quest.TotalSteps() + ":</yellow> " : "<yellow>▸</yellow> ";
+        player.sendMessage(mm.deserialize(stage + step.getDescription()));
     }
 
     public void close() {

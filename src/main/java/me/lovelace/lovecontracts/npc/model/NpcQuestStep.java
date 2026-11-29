@@ -54,7 +54,7 @@ public class NpcQuestStep {
         this.targetNpcKey = targetNpcKey;
         this.targetNpcName = targetNpcName != null ? targetNpcName : "";
         this.count = Math.max(1, count);
-        this.description = description != null ? description : "";
+        this.description = me.lovelace.lovecontracts.util.ItemNames.humanize(description);
         this.visitDialogue = visitDialogue;
     }
 

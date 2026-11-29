@@ -26,7 +26,7 @@ public final class ConfirmMenuLayout {
     public static final int[] CONFIRM_ZONE = {1, 2, 3, 10, 11, 12, 19, 20, 21};
     public static final int[] CANCEL_ZONE = {5, 6, 7, 14, 15, 16, 23, 24, 25};
     public static final String TITLE = "&f%img_offset_-8%%img_confirm_menu%";
-    public static final String INVISIBLE_ITEM = "itemsadder-voidcore:invisible";
+    public static final String INVISIBLE_ITEM = "voidcore:invisible";
 
     private ConfirmMenuLayout() {
     }

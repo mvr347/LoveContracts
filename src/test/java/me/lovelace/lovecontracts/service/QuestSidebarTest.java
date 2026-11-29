@@ -62,13 +62,23 @@ class QuestSidebarTest {
     @Test void compactSidebarIncludesTitleGoalBarTimeAndRewardWithinLimit() {
         var objective = objective("story");
         var lines = QuestSidebarText.lines(objective, 2);
-        assertTrue(lines.size() <= 8, "compact sidebar should stay short: " + lines);
+        assertTrue(lines.size() <= 10, "compact sidebar should stay short: " + lines);
         assertTrue(lines.stream().anyMatch(s -> s.contains("Помощь деревне")));
         assertTrue(lines.stream().anyMatch(s -> s.contains("3") && s.contains("8")));
-        assertTrue(lines.stream().anyMatch(s -> s.contains("█")), "16-cell progress bar");
+        assertTrue(lines.stream().anyMatch(s -> s.contains("\u258c")), "progress bar");
+        assertTrue(lines.stream().anyMatch(s -> s.contains("этап") && s.contains("2")), "a chain of several stages shows its stage");
         assertTrue(lines.stream().anyMatch(s -> s.contains("45 мин")));
         assertTrue(lines.stream().anyMatch(s -> s.contains("180 монет")));
-        assertTrue(lines.stream().anyMatch(s -> s.contains("Ещё поручений: <gray>2")));
+        assertTrue(lines.stream().anyMatch(s -> s.contains("ещё поручений") && s.contains("2")));
+    }
+    @Test void aSingleStageTaskShowsNoStageLine() {
+        var single = new QuestSidebarText.Objective("q", "Булыжник", "Принесите 64 × Булыжник контрактщику", 1, 1, 0, 64, "", "");
+        assertTrue(QuestSidebarText.lines(single, 0).stream().noneMatch(s -> s.contains("этап")));
+    }
+    @Test void rawEnumNamesInTextsBecomeRussianNames() {
+        assertEquals("Принесите 64 × Булыжник контрактщику",
+                me.lovelace.lovecontracts.util.ItemNames.humanize("Принесите 64x COBBLESTONE контрактщику"));
+        assertEquals("Принесите 64 × Булыжник", me.lovelace.lovecontracts.util.ItemNames.humanize("Принесите 64х CobbleStone"));
     }
     private QuestSidebarText.Objective objective(String id) {
         return new QuestSidebarText.Objective(id, "Помощь деревне", "Принесите травнице грибы",
