@@ -492,6 +492,7 @@ public class NpcQuestManager implements Listener {
         cleanupPlayer(event.getPlayer().getUniqueId());
         clickGate.forget(event.getPlayer().getUniqueId());
         plugin.getNpcDialogs().forget(event.getPlayer().getUniqueId());
+        plugin.getNpcDialogWindow().forget(event.getPlayer().getUniqueId());
     }
 
     public void loadPlayerActiveQuestsFromDb(UUID uuid) {
