@@ -32,6 +32,9 @@ public final class NpcDialogWindow {
 
     public enum Kind { QUEST, MAIN, GAME, SMALL_TALK, CLOSE }
 
+    /** Payload of the greyed-out talk button. */
+    static final String DONE = "done";
+
     public record Option(Kind kind, String label, String payload) {
     }
 
@@ -52,7 +55,7 @@ public final class NpcDialogWindow {
      * no game for the NPC or LoveActivities is missing; the main button when the NPC has none.
      */
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
-                                       boolean gamesAvailable, boolean smallTalkAvailable) {
+                                       boolean gamesAvailable, boolean smallTalkReady) {
         List<Option> out = new ArrayList<>();
         for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
         if (entry.main() != NpcDialogs.Main.NONE && !entry.mainLabel().isBlank()) {
@@ -61,7 +64,9 @@ public final class NpcDialogWindow {
         if (!entry.game().isBlank() && gamesAvailable) {
             out.add(new Option(Kind.GAME, entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel(), entry.game()));
         }
-        if (smallTalkAvailable) out.add(new Option(Kind.SMALL_TALK, labels.smallTalk(), ""));
+        // The talk button stays after a talk but is greyed out ("already talked") until the cooldown is over.
+        out.add(smallTalkReady ? new Option(Kind.SMALL_TALK, labels.smallTalk(), "")
+                : new Option(Kind.SMALL_TALK, labels.smallTalkDone(), DONE));
         out.add(new Option(Kind.CLOSE, labels.close(), ""));
         return out;
     }
@@ -116,6 +121,11 @@ public final class NpcDialogWindow {
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
+            if (option.kind() == Kind.SMALL_TALK && DONE.equals(option.payload())) {
+                // No callback: pressing it only closes the window, nothing is said.
+                buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
+                continue;
+            }
             buttons.add(ActionButton.create(MM.deserialize(option.kind() == Kind.QUEST
                             ? "<gold>" + MM.escapeTags(option.label()) : "<white>" + MM.escapeTags(option.label())),
                     null, 260, DialogAction.customClick((response, audience) -> {

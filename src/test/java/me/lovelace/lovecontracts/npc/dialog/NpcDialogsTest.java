@@ -64,6 +64,10 @@ class NpcDialogsTest {
                 withQuest.stream().map(NpcDialogWindow.Option::kind).toList());
         assertEquals("Просмотреть доску", withQuest.get(1).label());
 
+        var cooling = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), true, false);
+        var talk = cooling.stream().filter(o -> o.kind() == Kind.SMALL_TALK).findFirst().orElseThrow();
+        assertEquals("Вы уже поговорили", talk.label(), "the talk button stays but says it is done");
+
         var plain = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), false, true);
         assertEquals(List.of(Kind.MAIN, Kind.SMALL_TALK, Kind.CLOSE), plain.stream().map(NpcDialogWindow.Option::kind).toList(),
                 "no quest button without a quest, no game button without LoveActivities");

@@ -20,7 +20,7 @@ public final class NpcDialogs {
                         List<String> greetings, List<String> smallTalk) {
     }
 
-    public record Labels(String questPrefix, String smallTalk, String close, String gameDefault, String noGamePlugin) {
+    public record Labels(String questPrefix, String smallTalk, String smallTalkDone, String close, String gameDefault, String noGamePlugin) {
     }
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
@@ -35,7 +35,7 @@ public final class NpcDialogs {
     public static NpcDialogs load(ConfigurationSection root) {
         ConfigurationSection b = root == null ? null : root.getConfigurationSection("buttons");
         Labels labels = new Labels(
-                text(b, "quest-prefix", "[ЗАДАНИЕ] "), text(b, "small-talk", "Как дела?"), text(b, "close", "Закрыть"),
+                text(b, "quest-prefix", "[ЗАДАНИЕ] "), text(b, "small-talk", "Как дела?"), text(b, "small-talk-done", "Вы уже поговорили"), text(b, "close", "Закрыть"),
                 text(b, "game-default", "Сыграем во что-то"), text(b, "no-game-plugin", "Игры сейчас недоступны."));
         NpcDialogs dialogs = new NpcDialogs(labels);
         ConfigurationSection npcs = root == null ? null : root.getConfigurationSection("npcs");
