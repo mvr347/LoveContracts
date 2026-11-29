@@ -32,6 +32,9 @@ public final class NpcDialogWindow {
 
     public enum Kind { QUEST, MAIN, GAME, SMALL_TALK, CLOSE }
 
+    /** Payload of the greyed-out talk button. */
+    static final String DONE = "done";
+
     public record Option(Kind kind, String label, String payload) {
     }
 
@@ -52,7 +55,7 @@ public final class NpcDialogWindow {
      * no game for the NPC or LoveActivities is missing; the main button when the NPC has none.
      */
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
-                                       boolean gamesAvailable) {
+                                       boolean gamesAvailable, boolean smallTalkReady) {
         List<Option> out = new ArrayList<>();
         for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
         if (entry.main() != NpcDialogs.Main.NONE && !entry.mainLabel().isBlank()) {
@@ -61,9 +64,46 @@ public final class NpcDialogWindow {
         if (!entry.game().isBlank() && gamesAvailable) {
             out.add(new Option(Kind.GAME, entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel(), entry.game()));
         }
-        out.add(new Option(Kind.SMALL_TALK, labels.smallTalk(), ""));
+        // The talk button stays after a talk but is greyed out ("already talked") until the cooldown is over.
+        out.add(smallTalkReady ? new Option(Kind.SMALL_TALK, labels.smallTalk(), "")
+                : new Option(Kind.SMALL_TALK, labels.smallTalkDone(), DONE));
         out.add(new Option(Kind.CLOSE, labels.close(), ""));
         return out;
+    }
+
+    /** NPC replies in the dialog body: quoted and in a calmer colour than the buttons. */
+    private static Component speechText(String speech) {
+        return MM.deserialize("<gray><italic>\u00ab" + MM.escapeTags(speech) + "\u00bb</italic></gray>");
+    }
+
+    /** Empty lines under the speech: they push the buttons down from the text, which would otherwise sit right on them. */
+    private static final Component SPACER = Component.text("\n\n");
+
+    /** Player + NPC to the moment they may chat again. */
+    private final java.util.Map<String, Long> smallTalkUntil = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private boolean smallTalkReady(Player player, NpcDialogs.Entry entry) {
+        Long until = smallTalkUntil.get(player.getUniqueId() + ":" + entry.id());
+        return until == null || until <= System.currentTimeMillis();
+    }
+
+    /**
+     * "How are you?": the NPC answers once in the chat and the window closes (no flicker of a reopened dialog). The
+     * button then disappears from this NPC's window for a while, so the line cannot be farmed or used to flood the chat.
+     */
+    private void smallTalk(Player player, NpcHandle npc, NpcDialogs.Entry entry) {
+        if (!smallTalkReady(player, entry)) return;
+        long cooldown = Math.max(0, plugin.getConfig().getInt("npc.small-talk-cooldown-seconds")) * 1000L;
+        smallTalkUntil.put(player.getUniqueId() + ":" + entry.id(), System.currentTimeMillis() + cooldown);
+        String line = dialogs.pick(player.getUniqueId(), entry, "talk", entry.smallTalk());
+        if (line.isBlank()) return;
+        String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
+        player.sendMessage(MM.deserialize("<gold>" + name + ":</gold> <gray>" + MM.escapeTags(line) + "</gray>"));
+    }
+
+    /** Forgets the talk timers of a player who left. */
+    public void forget(java.util.UUID player) {
+        smallTalkUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
     }
 
     private boolean gamesAvailable() {
@@ -75,11 +115,17 @@ public final class NpcDialogWindow {
         if (player == null || !player.isOnline() || npc == null) return;
         String speech = line != null ? line : dialogs.pick(player.getUniqueId(), entry, "greeting", entry.greetings());
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
-        var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable());
+        var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
+                smallTalkReady(player, entry));
 
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
+            if (option.kind() == Kind.SMALL_TALK && DONE.equals(option.payload())) {
+                // No callback: pressing it only closes the window, nothing is said.
+                buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
+                continue;
+            }
             buttons.add(ActionButton.create(MM.deserialize(option.kind() == Kind.QUEST
                             ? "<gold>" + MM.escapeTags(option.label()) : "<white>" + MM.escapeTags(option.label())),
                     null, 260, DialogAction.customClick((response, audience) -> {
@@ -90,7 +136,7 @@ public final class NpcDialogWindow {
         }
         player.showDialog(Dialog.create(factory -> factory.empty()
                 .base(DialogBase.builder(MM.deserialize("<gold>" + name + "</gold>")).pause(false).canCloseWithEscape(true)
-                        .body(List.of(DialogBody.plainMessage(Component.text(speech))))
+                        .body(List.of(DialogBody.plainMessage(speechText(speech), 280), DialogBody.plainMessage(SPACER, 280)))
                         .build())
                 .type(DialogType.multiAction(buttons, null, 1))));
     }
@@ -104,7 +150,7 @@ public final class NpcDialogWindow {
                 else plugin.getNpcQuestManager().replayOrdinaryClick(player, npc);
             }
             case GAME -> playGame(player, npc, entry);
-            case SMALL_TALK -> open(player, npc, entry, quests, dialogs.pick(player.getUniqueId(), entry, "talk", entry.smallTalk()));
+            case SMALL_TALK -> smallTalk(player, npc, entry);
             case CLOSE -> {
             }
         }

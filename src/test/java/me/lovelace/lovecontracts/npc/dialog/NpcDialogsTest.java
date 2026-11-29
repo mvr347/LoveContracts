@@ -57,14 +57,18 @@ class NpcDialogsTest {
     void theQuestButtonIsFirstAndTheOptionsKeepTheirOrder() {
         var dialogs = bundled();
         var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
-        var withQuest = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(new QuestLine("q1", "Принести шкуры")), true);
+        var withQuest = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(new QuestLine("q1", "Принести шкуры")), true, true);
         assertEquals(Kind.QUEST, withQuest.get(0).kind());
         assertEquals("[ЗАДАНИЕ] Принести шкуры", withQuest.get(0).label());
         assertEquals(List.of(Kind.QUEST, Kind.MAIN, Kind.GAME, Kind.SMALL_TALK, Kind.CLOSE),
                 withQuest.stream().map(NpcDialogWindow.Option::kind).toList());
         assertEquals("Просмотреть доску", withQuest.get(1).label());
 
-        var plain = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), false);
+        var cooling = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), true, false);
+        var talk = cooling.stream().filter(o -> o.kind() == Kind.SMALL_TALK).findFirst().orElseThrow();
+        assertEquals("Вы уже поговорили", talk.label(), "the talk button stays but says it is done");
+
+        var plain = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), false, true);
         assertEquals(List.of(Kind.MAIN, Kind.SMALL_TALK, Kind.CLOSE), plain.stream().map(NpcDialogWindow.Option::kind).toList(),
                 "no quest button without a quest, no game button without LoveActivities");
     }
