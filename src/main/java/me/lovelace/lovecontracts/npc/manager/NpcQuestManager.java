@@ -480,6 +480,33 @@ public class NpcQuestManager implements Listener {
                 .map(dev.lovelace.lovecore.api.npc.NpcHandle::key).orElse(null);
         return key;
     }
+    /**
+     * Whether an NPC is the one a dialog entry names. Besides the plain keys of {@link #resolveKey}: {@code @tag:k=v}
+     * (any NPC with that owner tag; a trailing * in v means "starts with") and {@code @name:text} (the name contains the
+     * text), which is how every NPC of a kind (all sellers, the innkeeper) is recognised without binding each one.
+     */
+    boolean matchesNpc(String configured, dev.lovelace.lovecore.api.npc.NpcHandle npc) {
+        if (configured == null || npc == null) return false;
+        if (configured.contains("|")) {
+            for (String option : configured.split("\\|")) if (matchesNpc(option.trim(), npc)) return true;
+            return false;
+        }
+        if (configured.startsWith("@tag:")) {
+            int eq = configured.indexOf('=');
+            if (eq < 0) return false;
+            String value = configured.substring(eq + 1);
+            var actual = npc.tag(configured.substring(5, eq));
+            if (actual.isEmpty()) return false;
+            return value.endsWith("*") ? actual.get().startsWith(value.substring(0, value.length() - 1)) : actual.get().equals(value);
+        }
+        if (configured.startsWith("@name:")) {
+            String name = npc.name() == null ? "" : net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .stripTags(npc.name()).replaceAll("[§&][0-9a-fk-or]", "");
+            return name.toLowerCase(java.util.Locale.ROOT).contains(configured.substring(6).toLowerCase(java.util.Locale.ROOT));
+        }
+        return matches(configured, npc.key());
+    }
+
     private boolean matches(String configured, String actual) {
         return actual != null && actual.equals(resolveKey(configured));
     }
@@ -695,7 +722,7 @@ public class NpcQuestManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        var entry = dialogEntryFor(key);
+        var entry = dialogEntryFor(event.npc());
         if (!completed.containsKey(player.getUniqueId())) {
             // Avoid opening a competing profession menu until quest state has loaded.
             if (entry != null || questMap.values().stream().anyMatch(q -> matches(q.getNpcKey(), key) || q.getSteps().stream().anyMatch(s -> matches(s.getTargetNpcKey(), key)))) {
@@ -717,9 +744,9 @@ public class NpcQuestManager implements Listener {
     }
 
     /** The dialog entry of an NPC from npc_dialogs.yml, or null. */
-    private me.lovelace.lovecontracts.npc.dialog.NpcDialogs.Entry dialogEntryFor(String npcKey) {
+    private me.lovelace.lovecontracts.npc.dialog.NpcDialogs.Entry dialogEntryFor(dev.lovelace.lovecore.api.npc.NpcHandle npc) {
         for (var entry : plugin.getNpcDialogs().entries()) {
-            if (matches(entry.key(), npcKey)) return entry;
+            if (matchesNpc(entry.key(), npc)) return entry;
         }
         return null;
     }
@@ -774,10 +801,13 @@ public class NpcQuestManager implements Listener {
     public void replayOrdinaryClick(Player player, dev.lovelace.lovecore.api.npc.NpcHandle npc) {
         if (npc == null || !player.isOnline()) return;
         allowOrdinaryClick(player);
+        // Other plugins (the innkeeper) skip their own greeting while the window has already greeted the player.
+        player.setMetadata("npc_dialog_replay", new org.bukkit.metadata.FixedMetadataValue(plugin, true));
         try {
             Bukkit.getPluginManager().callEvent(new dev.lovelace.lovecore.api.npc.NpcClickEvent(player, npc,
                     dev.lovelace.lovecore.api.npc.NpcClick.RIGHT));
         } finally {
+            player.removeMetadata("npc_dialog_replay", plugin);
             forgetOrdinaryClick(player);
         }
     }
@@ -1284,7 +1314,12 @@ public class NpcQuestManager implements Listener {
         int have = plainCount(player, step.getMaterial());
         String goods = step.getCount() + " \u00d7 " + me.lovelace.lovecontracts.util.ItemNames.name(step.getMaterial());
         if (have < step.getCount()) {
-            tell(player, "<yellow>Нужно принести: <white>" + goods + "</white>. У вас <white>" + have + "</white>.</yellow>");
+            // The NPC answers in character, in the chat (the window button stays clickable).
+            String who = npc != null && npc.name() != null ? net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .escapeTags(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(npc.name())) : "";
+            tell(player, "<gold>" + who + ":</gold> <gray>Ты ещё не принёс <white>" + goods + "</white>. У тебя только <white>"
+                    + have + "</white>.</gray>");
+            player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
         var lines = new ArrayList<String>();
@@ -1513,6 +1548,13 @@ public class NpcQuestManager implements Listener {
         checkProgress(event.getPlayer(), NpcQuestStep.Type.VISIT_LOCATION, null, null, 1, event.getTo());
     }
 
+    /** Short goal for the scoreboard: "Принести 32× Уголь" for a hand-over, the step text otherwise. */
+    private static String goalText(NpcQuestStep step) {
+        if (step.getType() == NpcQuestStep.Type.DELIVER_ITEM && step.getMaterial() != null)
+            return "Принести " + step.getCount() + "\u00d7 " + me.lovelace.lovecontracts.util.ItemNames.name(step.getMaterial());
+        return me.lovelace.lovecontracts.service.QuestSidebar.plain(step.getDescription());
+    }
+
     /** In-memory snapshot for LE and PAPI; no database reads on the scoreboard timer or main thread. */
     public List<me.lovelace.lovecontracts.service.QuestSidebarText.Objective> objectives(Player player) {
         var result = new ArrayList<me.lovelace.lovecontracts.service.QuestSidebarText.Objective>();
@@ -1536,7 +1578,7 @@ public class NpcQuestManager implements Listener {
             result.add(new me.lovelace.lovecontracts.service.QuestSidebarText.Objective(
                     "story:" + quest.getId(),
                     me.lovelace.lovecontracts.service.QuestSidebar.plain(quest.getDisplayName()),
-                    me.lovelace.lovecontracts.service.QuestSidebar.plain(step.getDescription()),
+                    goalText(step),
                     progress.getCurrentStep() + 1,
                     quest.TotalSteps(),
                     shown,

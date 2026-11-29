@@ -16,6 +16,9 @@
 #       none     - кнопки основного занятия нет.
 # game: GameType LoveActivities (BLACKJACK, DICE, RPS, GWENT, CARDS, CHESS) или пусто, если игры нет.
 # Игра подобрана по характеру NPC: азартным NPC кости и карты, учёным и знати шахматы, гильдии гвинт.
+# sound / sound-pitch: звук NPC при открытии окна и на «Как дела?» (имя Sound из Bukkit); пусто - без звука.
+# key также может быть "@tag:метка=значение" (значение с * на конце: «начинается с»), "@name:часть имени" и список
+# вариантов через "|": так опознаются все NPC одного вида без привязки каждого (продавцы, трактирщик).
 # Реплики greetings показываются в окне при открытии, small-talk после «Как дела?».
 # ============================================================
 buttons:
@@ -29,6 +32,8 @@ buttons:
 npcs:
   contractor:
     key: "@contractor"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 1.0
     main: board
     main-label: "Просмотреть доску"
     game: CARDS
@@ -49,6 +54,8 @@ npcs:
       - "Налоги, пошлины, сборы... Хорошо хоть награды выдаю не я один."
   hunter:
     key: "@actor:hunter"
+    sound: ENTITY_VILLAGER_AMBIENT
+    sound-pitch: 0.8
     main: function
     main-label: "Просмотреть доску"
     game: DICE
@@ -69,6 +76,8 @@ npcs:
       - "Спокойно. Если что, я прикрою."
   herald:
     key: "@actor:herald"
+    sound: ENTITY_VILLAGER_CELEBRATE
+    sound-pitch: 1.1
     main: function
     main-label: "Узнать новости"
     game: RPS
@@ -89,6 +98,8 @@ npcs:
       - "Без меня город бы молчал. А это скучно."
   guildmaster:
     key: "@actor:guildmaster"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 0.85
     main: function
     main-label: "Дела гильдии"
     game: GWENT
@@ -109,6 +120,8 @@ npcs:
       - "Как дела? Лучше, когда ты заходишь по делу."
   banker:
     key: "@actor:banker"
+    sound: ENTITY_VILLAGER_TRADE
+    sound-pitch: 1.2
     main: function
     main-label: "Банковские услуги"
     game: BLACKJACK
@@ -129,6 +142,8 @@ npcs:
       - "Хочешь совет? Копи понемногу, трать с умом."
   commissioner:
     key: "@actor:commissioner"
+    sound: ENTITY_VILLAGER_TRADE
+    sound-pitch: 1.0
     main: function
     main-label: "Комиссионная лавка"
     game: DICE
@@ -149,6 +164,8 @@ npcs:
       - "Приходи позже: может, привезут то, что тебе нужно."
   feudal:
     key: "@actor:feudal"
+    sound: ENTITY_VILLAGER_AMBIENT
+    sound-pitch: 0.7
     main: function
     main-label: "Поговорить о землях"
     game: CHESS
@@ -169,6 +186,8 @@ npcs:
       - "Приходи по делу, поговорим о приятном потом."
   craftsman:
     key: "@actor:craftsman"
+    sound: BLOCK_ANVIL_USE
+    sound-pitch: 1.4
     main: function
     main-label: "Мастерская"
     game: RPS
@@ -189,6 +208,8 @@ npcs:
       - "Присядь, отдохни. Железо подождёт."
   duelist:
     key: "@actor:duelist"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 0.7
     main: function
     main-label: "Дуэли"
     game: CHESS
@@ -208,7 +229,9 @@ npcs:
       - "Хочешь совет? Следи за ногами соперника, а не за клинком."
       - "Честь дороже победы. Хотя победа тоже приятна."
   innkeeper:
-    key: "@brew:saloonkeeper_main"
+    key: "@tag:lovebrew.trader=saloonkeeper*|@name:Трактирщик"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 1.1
     main: function
     main-label: "Выпить и закусить"
     game: CARDS
@@ -227,3 +250,100 @@ npcs:
       - "Говорят, умелому пивовару и золото не нужно. Врут, нужно."
       - "Карты, кости, байки у камина. Вот вечер, достойный человека."
       - "Если проголодался, пирог сегодня удался на славу."
+
+  # 2026-11-29: NPC LoveShop и винодел LoveBrew. Опознаются по метке типа, поэтому окно есть у каждого такого NPC.
+  seller:
+    key: "@tag:loveshops_type=seller"
+    sound: ENTITY_VILLAGER_TRADE
+    sound-pitch: 1.0
+    main: function
+    main-label: "Посмотреть товары"
+    game: CARDS
+    game-label: "Сыграем в карты"
+    greetings:
+      - "Товар свежий, цены честные."
+      - "Заходи, выбирай."
+      - "Есть что купить, есть что продать."
+    small-talk:
+      - "Дела? Торговля идёт, прилавок не пустует."
+      - "Хороший товар сам себя продаёт."
+      - "Вчера выручка была, как никогда."
+      - "Торговаться можно, но немного."
+      - "Покупатель всегда прав, пока платит."
+      - "Лучшие вещи уходят до обеда."
+  buyer:
+    key: "@tag:loveshops_type=buyer"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 0.9
+    main: function
+    main-label: "Продать вещи"
+    game: DICE
+    game-label: "Сыграем в кости"
+    greetings:
+      - "Скупаю всё, что стоит денег."
+      - "Показывай, что принёс."
+      - "Монета за вещь, без обмана."
+    small-talk:
+      - "Дела? Склад полон, но место ещё найдётся."
+      - "Цена зависит от спроса, не от моего настроения."
+      - "Одно и то же много раз сдавать невыгодно."
+      - "Редкое беру охотнее, обычное дешевле."
+      - "Приноси понемногу, цена лучше."
+      - "Я не обижаю, я считаю."
+  auctioneer:
+    key: "@tag:loveshops_type=auctioneer"
+    sound: ENTITY_VILLAGER_CELEBRATE
+    sound-pitch: 1.0
+    main: function
+    main-label: "К торгам"
+    game: GWENT
+    game-label: "Сыграем в гвинт"
+    greetings:
+      - "Торги открыты, лоты ждут."
+      - "Кто больше? Подходи."
+      - "Сегодня редкие лоты."
+    small-talk:
+      - "Дела? Молоток не остывает."
+      - "Цена растёт, пока есть желающие."
+      - "Хороший лот находит хозяина быстро."
+      - "Не спеши с ценой, но и не зевай."
+      - "Один удар молотка, и вещь уже чужая."
+      - "Азарт на торгах дороже золота."
+  flea:
+    key: "@tag:loveshops_type=flea"
+    sound: ENTITY_VILLAGER_AMBIENT
+    sound-pitch: 1.1
+    main: function
+    main-label: "На барахолку"
+    game: DICE
+    game-label: "Сыграем в кости"
+    greetings:
+      - "Барахолка открыта, ищи своё."
+      - "Здесь найдётся всякое."
+      - "Загляни, не пожалеешь."
+    small-talk:
+      - "Дела? Одни несут, другие уносят."
+      - "Чужое старьё бывает дороже нового."
+      - "Что не продаётся, то пылится."
+      - "Хочешь найти сокровище, копай глубже."
+      - "Цены у каждого свои."
+      - "У меня всегда что-нибудь появляется."
+  winemaker:
+    key: "@name:Винодел"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 1.0
+    main: function
+    main-label: "Погреб и рецепты"
+    game: CARDS
+    game-label: "Сыграем в карты"
+    greetings:
+      - "Бочки готовы, вино зреет."
+      - "Присядь, попробуй свежего."
+      - "Хороший напиток любит терпение."
+    small-talk:
+      - "Дела? Урожай хороший, бочки полные."
+      - "Вино как люди: с годами лучше."
+      - "Секрет в воде, винограде и времени."
+      - "Торопить брожение нельзя."
+      - "Лучший год всегда тот, что в бочке."
+      - "Налью, если расскажешь историю."

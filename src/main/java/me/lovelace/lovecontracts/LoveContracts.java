@@ -437,8 +437,13 @@ public final class LoveContracts extends JavaPlugin {
 
     /** Reads npc_dialogs.yml (what each NPC says and which buttons it has); also used by the reload command. */
     public void loadNpcDialogs() {
-        npcDialogs = me.lovelace.lovecontracts.npc.dialog.NpcDialogs.load(
-                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File(getDataFolder(), "npc_dialogs.yml")));
+        var bundled = getResource("npc_dialogs.yml");
+        var defaults = bundled == null ? new org.bukkit.configuration.file.YamlConfiguration()
+                : org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                        new java.io.InputStreamReader(bundled, java.nio.charset.StandardCharsets.UTF_8));
+        npcDialogs = me.lovelace.lovecontracts.npc.dialog.NpcDialogs.loadMerged(
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File(getDataFolder(), "npc_dialogs.yml")),
+                defaults);
         npcDialogWindow = new me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow(this, npcDialogs);
     }
     public me.lovelace.lovecontracts.manager.FineManager getFineManager() { return fineManager; }

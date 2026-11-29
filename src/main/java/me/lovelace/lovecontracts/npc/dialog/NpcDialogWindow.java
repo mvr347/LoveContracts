@@ -63,10 +63,8 @@ public final class NpcDialogWindow {
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
                                        boolean gamesAvailable, boolean smallTalkReady) {
         List<Option> out = new ArrayList<>();
-        for (QuestLine q : quests) {
-            out.add(q.ready() ? new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId())
-                    : new Option(Kind.QUEST, labels.questPrefix() + q.text(), DONE, q.hint()));
-        }
+        // Always clickable: without the goods the NPC answers in the chat that they are not here yet.
+        for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
         if (entry.main() != NpcDialogs.Main.NONE && !entry.mainLabel().isBlank()) {
             out.add(new Option(Kind.MAIN, entry.mainLabel(), entry.main().name()));
         }
@@ -109,6 +107,7 @@ public final class NpcDialogWindow {
         smallTalkUntil.put(player.getUniqueId() + ":" + entry.id(), System.currentTimeMillis() + cooldown);
         String line = dialogs.pick(player.getUniqueId(), entry, "talk", entry.smallTalk());
         if (line.isBlank()) return;
+        voice(player, entry);
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
         player.sendMessage(MM.deserialize("<gold>" + name + ":</gold> <gray>" + MM.escapeTags(line) + "</gray>"));
     }
@@ -116,6 +115,17 @@ public final class NpcDialogWindow {
     /** Forgets the talk timers of a player who left. */
     public void forget(java.util.UUID player) {
         smallTalkUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
+    }
+
+    /** The NPC's own sound when the window opens or it talks (config: sound, sound-pitch per NPC). */
+    private void voice(Player player, NpcDialogs.Entry entry) {
+        if (entry.sound().isEmpty()) return;
+        try {
+            player.playSound(player.getLocation(), org.bukkit.Sound.valueOf(entry.sound().toUpperCase(java.util.Locale.ROOT)),
+                    0.8f, entry.pitch());
+        } catch (IllegalArgumentException unknown) {
+            // a typo in the config must not break the window
+        }
     }
 
     private boolean gamesAvailable() {
@@ -133,12 +143,6 @@ public final class NpcDialogWindow {
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
-            if (option.kind() == Kind.QUEST && DONE.equals(option.payload())) {
-                // The goods are not in the bag: no callback, so pressing it does nothing; the tooltip says what is missing.
-                buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())),
-                        option.hint().isBlank() ? null : MM.deserialize("<yellow>" + MM.escapeTags(option.hint())), 260, null));
-                continue;
-            }
             if (option.kind() == Kind.SMALL_TALK && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
@@ -152,6 +156,7 @@ public final class NpcDialogWindow {
                         Bukkit.getScheduler().runTask(plugin, () -> act(actor, npc, entry, quests, option));
                     }, callbackOptions)));
         }
+        if (line == null) voice(player, entry);
         player.showDialog(Dialog.create(factory -> factory.empty()
                 .base(DialogBase.builder(MM.deserialize("<gold>" + name + "</gold>")).pause(false).canCloseWithEscape(true)
                         .body(List.of(DialogBody.plainMessage(speechText(speech), 280), DialogBody.plainMessage(spacer(), 280)))

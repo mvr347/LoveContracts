@@ -17,7 +17,7 @@ public final class NpcDialogs {
     public enum Main { BOARD, FUNCTION, NONE }
 
     public record Entry(String id, String key, Main main, String mainLabel, String game, String gameLabel,
-                        List<String> greetings, List<String> smallTalk) {
+                        List<String> greetings, List<String> smallTalk, String sound, float pitch) {
     }
 
     public record Labels(String questPrefix, String smallTalk, String smallTalkDone, String close, String gameDefault, String noGamePlugin) {
@@ -30,6 +30,31 @@ public final class NpcDialogs {
 
     private NpcDialogs(Labels labels) {
         this.labels = labels;
+    }
+
+    /** The key LoveContracts used for the innkeeper before 2026-11-29: it never matched a real tag, so it is replaced. */
+    private static final String BROKEN_INNKEEPER_KEY = "@brew:saloonkeeper_main";
+
+    /**
+     * The server's npc_dialogs.yml wins, but NPCs that exist only in the bundled file (added by an update) are taken
+     * from it, so a server that kept its old file still gets the new windows. An old broken key is replaced too.
+     */
+    public static NpcDialogs loadMerged(ConfigurationSection server, ConfigurationSection defaults) {
+        NpcDialogs dialogs = load(server);
+        NpcDialogs bundled = load(defaults);
+        for (Entry entry : bundled.entries.values()) {
+            Entry have = dialogs.entries.get(entry.id());
+            if (have == null) dialogs.entries.put(entry.id(), entry);
+            else if (BROKEN_INNKEEPER_KEY.equals(have.key()) && !BROKEN_INNKEEPER_KEY.equals(entry.key())) {
+                dialogs.entries.put(entry.id(), new Entry(have.id(), entry.key(), have.main(), have.mainLabel(), have.game(),
+                        have.gameLabel(), have.greetings(), have.smallTalk(), have.sound().isEmpty() ? entry.sound() : have.sound(),
+                        have.sound().isEmpty() ? entry.pitch() : have.pitch()));
+            } else if (have.sound().isEmpty() && !entry.sound().isEmpty()) {
+                dialogs.entries.put(entry.id(), new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(),
+                        have.gameLabel(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch()));
+            }
+        }
+        return dialogs;
     }
 
     public static NpcDialogs load(ConfigurationSection root) {
@@ -53,7 +78,8 @@ public final class NpcDialogs {
             dialogs.entries.put(id, new Entry(id, s.getString("key").trim(), main,
                     s.getString("main-label", ""), game == null ? "" : game.trim().toUpperCase(Locale.ROOT),
                     s.getString("game-label", ""), List.copyOf(s.getStringList("greetings")),
-                    List.copyOf(s.getStringList("small-talk"))));
+                    List.copyOf(s.getStringList("small-talk")), s.getString("sound", "").trim(),
+                    (float) s.getDouble("sound-pitch", 1.0)));
         }
         return dialogs;
     }

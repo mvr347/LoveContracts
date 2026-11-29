@@ -25,44 +25,41 @@ public final class QuestSidebarText {
     }
 
     /**
-     * Compact MiniMessage lines for the errand scoreboard, in the server's common board style: a grey label, a
-     * green arrow, a white value ("поручение ▸ Помощь деревне"). A stage is shown only for a chain of several stages,
-     * a bar only when there is something to count.
+     * Compact MiniMessage lines for the errand scoreboard, only what is needed: the name, the short goal, the progress
+     * with a bar (only when there is something to count), the stage (only for a chain of several stages) and the time
+     * limit (only when there is one). Labels start with a capital; the symbols exist in the default Minecraft font.
      */
     public static List<String> lines(Objective objective, int others) {
         if (objective == null) return List.of();
         List<String> lines = new ArrayList<>();
-        lines.add("<gray>поручение <green>\u25b8 <gold>" + oneLine(objective.name(), 22));
-        if (objective.steps() > 1) {
-            lines.add("<gray>этап <green>\u25b8 <white>" + objective.step() + "<dark_gray>/<white>" + objective.steps());
-        }
+        lines.add("<gold>\u2726 Поручение");
+        lines.add("<white>" + oneLine(objective.name(), 24));
         String goal = objective.task();
         if (goal != null && !goal.isBlank()) {
-            List<String> wrapped = wrap(goal, 28, 2);
-            lines.add("<gray>цель <green>\u25b8");
-            for (String part : wrapped) lines.add("<white> " + part);
+            lines.add("<green>\u27a4 Цель");
+            for (String part : wrap(goal, 28, 2)) lines.add("<gray>" + part);
         }
         if (objective.required() > 1) {
-            lines.add("<gray>сделано <green>\u25b8 <white>" + objective.progress() + "<dark_gray>/<white>" + objective.required());
+            lines.add("<green>\u2714 Сделано <white>" + objective.progress() + "<dark_gray>/<white>" + objective.required());
             lines.add(miniBar(objective.progress(), objective.required()));
         }
-        if (objective.timeLeft() != null && !objective.timeLeft().isBlank()) {
-            lines.add("<gray>осталось <yellow>\u25b8 <white>" + objective.timeLeft());
+        if (objective.steps() > 1) {
+            lines.add("<aqua>\u2691 Этап <white>" + objective.step() + "<dark_gray>/<white>" + objective.steps());
         }
-        if (objective.rewardText() != null && !objective.rewardText().isBlank()) {
-            lines.add("<gray>награда <gold>\u25b8 <white>" + objective.rewardText());
+        if (objective.timeLeft() != null && !objective.timeLeft().isBlank()) {
+            lines.add("<yellow>\u231b Осталось <white>" + objective.timeLeft());
         }
         if (others > 0) {
-            lines.add("<dark_gray>ещё поручений \u25b8 <gray>" + others);
+            lines.add("<dark_gray>+ ещё поручений: " + others);
         }
         return List.copyOf(lines.subList(0, Math.min(15, lines.size())));
     }
 
-    /** Ten thin cells: green for done, dark for the rest; a full bar only at the full amount. */
+    /** A bar in brackets, 20 solid cells: green for done, dark for the rest. */
     private static String miniBar(int progress, int required) {
-        int cells = 10;
+        int cells = 20;
         int filled = required <= 0 ? 0 : Math.min(cells, Math.max(0, (int) ((long) progress * cells / required)));
-        return "<green>" + "\u258c".repeat(filled) + "<dark_gray>" + "\u258c".repeat(cells - filled);
+        return "<dark_gray>[<green>" + "\u2588".repeat(filled) + "<dark_gray>" + "\u2588".repeat(cells - filled) + "]";
     }
 
     private static String oneLine(String text, int limit) {
