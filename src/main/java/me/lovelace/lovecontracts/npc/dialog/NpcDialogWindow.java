@@ -35,11 +35,17 @@ public final class NpcDialogWindow {
     /** Payload of the greyed-out talk button. */
     static final String DONE = "done";
 
-    public record Option(Kind kind, String label, String payload) {
+    public record Option(Kind kind, String label, String payload, String hint) {
+        public Option(Kind kind, String label, String payload) {
+            this(kind, label, payload, "");
+        }
     }
 
     /** A quest this NPC is a control point of: its id and the text of the button. */
-    public record QuestLine(String questId, String text) {
+    public record QuestLine(String questId, String text, boolean ready, String hint) {
+        public QuestLine(String questId, String text) {
+            this(questId, text, true, "");
+        }
     }
 
     private final LoveContracts plugin;
@@ -57,7 +63,10 @@ public final class NpcDialogWindow {
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
                                        boolean gamesAvailable, boolean smallTalkReady) {
         List<Option> out = new ArrayList<>();
-        for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
+        for (QuestLine q : quests) {
+            out.add(q.ready() ? new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId())
+                    : new Option(Kind.QUEST, labels.questPrefix() + q.text(), DONE, q.hint()));
+        }
         if (entry.main() != NpcDialogs.Main.NONE && !entry.mainLabel().isBlank()) {
             out.add(new Option(Kind.MAIN, entry.mainLabel(), entry.main().name()));
         }
@@ -76,8 +85,11 @@ public final class NpcDialogWindow {
         return MM.deserialize("<gray><italic>\u00ab" + MM.escapeTags(speech) + "\u00bb</italic></gray>");
     }
 
-    /** Empty lines under the speech: they push the buttons down from the text, which would otherwise sit right on them. */
-    private static final Component SPACER = Component.text("\n\n");
+    /** Empty lines under the speech: they push the buttons down from the text towards the middle of the screen. */
+    private Component spacer() {
+        int lines = Math.max(0, Math.min(12, plugin.getConfig().getInt("npc.dialog-spacer-lines")));
+        return Component.text(" \n".repeat(Math.max(1, lines)));
+    }
 
     /** Player + NPC to the moment they may chat again. */
     private final java.util.Map<String, Long> smallTalkUntil = new java.util.concurrent.ConcurrentHashMap<>();
@@ -121,6 +133,12 @@ public final class NpcDialogWindow {
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
+            if (option.kind() == Kind.QUEST && DONE.equals(option.payload())) {
+                // The goods are not in the bag: no callback, so pressing it does nothing; the tooltip says what is missing.
+                buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())),
+                        option.hint().isBlank() ? null : MM.deserialize("<yellow>" + MM.escapeTags(option.hint())), 260, null));
+                continue;
+            }
             if (option.kind() == Kind.SMALL_TALK && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
@@ -136,7 +154,7 @@ public final class NpcDialogWindow {
         }
         player.showDialog(Dialog.create(factory -> factory.empty()
                 .base(DialogBase.builder(MM.deserialize("<gold>" + name + "</gold>")).pause(false).canCloseWithEscape(true)
-                        .body(List.of(DialogBody.plainMessage(speechText(speech), 280), DialogBody.plainMessage(SPACER, 280)))
+                        .body(List.of(DialogBody.plainMessage(speechText(speech), 280), DialogBody.plainMessage(spacer(), 280)))
                         .build())
                 .type(DialogType.multiAction(buttons, null, 1))));
     }
