@@ -17,13 +17,16 @@ public final class NpcDialogs {
     public enum Main { BOARD, FUNCTION, NONE }
 
     public record Entry(String id, String key, Main main, String mainLabel, String game, String gameLabel,
-                        List<String> greetings, List<String> smallTalk, String sound, float pitch) {
+                        List<String> greetings, List<String> smallTalk, String sound, float pitch,
+                        List<String> hello, List<String> bye) {
     }
 
     public record Labels(String questPrefix, String smallTalk, String smallTalkDone, String close, String gameDefault, String noGamePlugin) {
     }
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
+    /** Chat lines every NPC may say when a menu is opened ("hello") and closed ("bye"); an NPC's own lists win. */
+    private List<String> commonHello = List.of(), commonBye = List.of();
     private final Labels labels;
     /** Last line index shown to a player for an NPC and a pool, so that the same line never repeats at once. */
     private final Map<String, Integer> lastLine = new java.util.concurrent.ConcurrentHashMap<>();
@@ -42,16 +45,18 @@ public final class NpcDialogs {
     public static NpcDialogs loadMerged(ConfigurationSection server, ConfigurationSection defaults) {
         NpcDialogs dialogs = load(server);
         NpcDialogs bundled = load(defaults);
+        if (dialogs.commonHello.isEmpty()) dialogs.commonHello = bundled.commonHello;
+        if (dialogs.commonBye.isEmpty()) dialogs.commonBye = bundled.commonBye;
         for (Entry entry : bundled.entries.values()) {
             Entry have = dialogs.entries.get(entry.id());
             if (have == null) dialogs.entries.put(entry.id(), entry);
             else if (BROKEN_INNKEEPER_KEY.equals(have.key()) && !BROKEN_INNKEEPER_KEY.equals(entry.key())) {
                 dialogs.entries.put(entry.id(), new Entry(have.id(), entry.key(), have.main(), have.mainLabel(), have.game(),
                         have.gameLabel(), have.greetings(), have.smallTalk(), have.sound().isEmpty() ? entry.sound() : have.sound(),
-                        have.sound().isEmpty() ? entry.pitch() : have.pitch()));
+                        have.sound().isEmpty() ? entry.pitch() : have.pitch(), have.hello(), have.bye()));
             } else if (have.sound().isEmpty() && !entry.sound().isEmpty()) {
                 dialogs.entries.put(entry.id(), new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(),
-                        have.gameLabel(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch()));
+                        have.gameLabel(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
             }
         }
         return dialogs;
@@ -63,6 +68,11 @@ public final class NpcDialogs {
                 text(b, "quest-prefix", "[ЗАДАНИЕ] "), text(b, "small-talk", "Как дела?"), text(b, "small-talk-done", "Вы уже поговорили"), text(b, "close", "Закрыть"),
                 text(b, "game-default", "Сыграем во что-то"), text(b, "no-game-plugin", "Игры сейчас недоступны."));
         NpcDialogs dialogs = new NpcDialogs(labels);
+        ConfigurationSection common = root == null ? null : root.getConfigurationSection("common");
+        if (common != null) {
+            dialogs.commonHello = List.copyOf(common.getStringList("hello"));
+            dialogs.commonBye = List.copyOf(common.getStringList("bye"));
+        }
         ConfigurationSection npcs = root == null ? null : root.getConfigurationSection("npcs");
         if (npcs == null) return dialogs;
         for (String id : npcs.getKeys(false)) {
@@ -79,13 +89,22 @@ public final class NpcDialogs {
                     s.getString("main-label", ""), game == null ? "" : game.trim().toUpperCase(Locale.ROOT),
                     s.getString("game-label", ""), List.copyOf(s.getStringList("greetings")),
                     List.copyOf(s.getStringList("small-talk")), s.getString("sound", "").trim(),
-                    (float) s.getDouble("sound-pitch", 1.0)));
+                    (float) s.getDouble("sound-pitch", 1.0), List.copyOf(s.getStringList("hello")), List.copyOf(s.getStringList("bye"))));
         }
         return dialogs;
     }
 
     private static String text(ConfigurationSection s, String key, String fallback) {
         return s == null ? fallback : s.getString(key, fallback);
+    }
+
+    /** The hello lines of an NPC (its own, or the common ones). */
+    public List<String> helloOf(Entry entry) {
+        return entry.hello().isEmpty() ? commonHello : entry.hello();
+    }
+
+    public List<String> byeOf(Entry entry) {
+        return entry.bye().isEmpty() ? commonBye : entry.bye();
     }
 
     public Labels labels() {
