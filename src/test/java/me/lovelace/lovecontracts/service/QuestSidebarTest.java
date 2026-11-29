@@ -65,15 +65,15 @@ class QuestSidebarTest {
         assertTrue(lines.size() <= 10, "compact sidebar should stay short: " + lines);
         assertTrue(lines.stream().anyMatch(s -> s.contains("Помощь деревне")));
         assertTrue(lines.stream().anyMatch(s -> s.contains("3") && s.contains("8")));
-        assertTrue(lines.stream().anyMatch(s -> s.contains("\u258c")), "progress bar");
-        assertTrue(lines.stream().anyMatch(s -> s.contains("этап") && s.contains("2")), "a chain of several stages shows its stage");
+        assertTrue(lines.stream().anyMatch(s -> s.contains("\u2588")), "progress bar");
+        assertTrue(lines.stream().anyMatch(s -> s.contains("Этап") && s.contains("2")), "a chain of several stages shows its stage");
         assertTrue(lines.stream().anyMatch(s -> s.contains("45 мин")));
-        assertTrue(lines.stream().anyMatch(s -> s.contains("180 монет")));
+        assertTrue(lines.stream().noneMatch(s -> s.contains("180")), "no reward line: only what is needed");
         assertTrue(lines.stream().anyMatch(s -> s.contains("ещё поручений") && s.contains("2")));
     }
     @Test void aSingleStageTaskShowsNoStageLine() {
         var single = new QuestSidebarText.Objective("q", "Булыжник", "Принесите 64 × Булыжник контрактщику", 1, 1, 0, 64, "", "");
-        assertTrue(QuestSidebarText.lines(single, 0).stream().noneMatch(s -> s.contains("этап")));
+        assertTrue(QuestSidebarText.lines(single, 0).stream().noneMatch(s -> s.contains("Этап")));
     }
     @Test void rawEnumNamesInTextsBecomeRussianNames() {
         assertEquals("Принесите 64 × Булыжник контрактщику",
