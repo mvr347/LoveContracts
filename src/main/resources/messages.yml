@@ -186,7 +186,7 @@ gui:
   my-status-expired: "<gray>Истёк"
 
   # --- Единая доска поручений (2026-11-22) ---
-  back-button: "<gray>« Назад"
+  back-button: "<yellow>Назад"
   empty-title: "<gray>Здесь пока ничего нет"
   empty-subtitle: "<dark_gray>Пусто"
   empty-hint-quests: "<gray>Поручения появятся, когда вы подойдёте к заказчикам"
