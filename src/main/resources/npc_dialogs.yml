@@ -153,7 +153,7 @@ npcs:
       - "Знамя клана видно издалека. И враги видят его тоже."
       - "Как дела? Лучше, когда ты заходишь по делу."
   banker:
-    key: "@actor:banker"
+    key: "@actor:banker|@tag:loveshops_type=banker"
     sound: ENTITY_VILLAGER_TRADE
     sound-pitch: 1.2
     main: function
@@ -175,7 +175,7 @@ npcs:
       - "Слухи о кризисе пока не подтверждаются. Хотя кто знает."
       - "Хочешь совет? Копи понемногу, трать с умом."
   commissioner:
-    key: "@actor:commissioner"
+    key: "@actor:commissioner|@tag:loveshops_type=commissioner"
     sound: ENTITY_VILLAGER_TRADE
     sound-pitch: 1.0
     main: function
@@ -197,7 +197,7 @@ npcs:
       - "Хорошая сделка, когда довольны обе стороны. Ну, или хотя бы одна."
       - "Приходи позже: может, привезут то, что тебе нужно."
   feudal:
-    key: "@actor:feudal"
+    key: "@actor:feudal|@tag:loveshops_type=feudal"
     sound: ENTITY_VILLAGER_AMBIENT
     sound-pitch: 0.7
     main: function
@@ -362,6 +362,84 @@ npcs:
       - "Хочешь найти сокровище, копай глубже."
       - "Цены у каждого свои."
       - "У меня всегда что-нибудь появляется."
+  # 2026-11-30: реальные типы NPC LoveShop (/loveshopsadmin npc create ...). Прежние seller/buyer/auctioneer/flea выше
+  # не совпадали ни с одним реальным типом, поэтому у новых NPC LoveShop окна не было.
+  wanderer:
+    key: "@tag:loveshops_type=wanderer"
+    sound: ENTITY_WANDERING_TRADER_YES
+    sound-pitch: 1.0
+    main: function
+    main-label: "Посмотреть товары"
+    game: DICE
+    game-label: "Сыграем в кости"
+    greetings:
+      - "Редкий товар из дальних земель. Недолго тут стою."
+      - "Загляни, пока я не ушёл дальше."
+      - "Дорога длинная, а товар уникальный."
+    small-talk:
+      - "Дела? Дорога кормит, но устаёшь."
+      - "Видел такие места, что тебе и не снилось."
+      - "Завтра меня тут уже не будет, так что не тяни."
+      - "Лучшие находки лежат подальше от городов."
+      - "Странник без байки не странник."
+      - "Торговля в дороге идёт на удачу."
+  warmerchant:
+    key: "@tag:loveshops_type=warmerchant"
+    sound: ENTITY_VILLAGER_NO
+    sound-pitch: 0.8
+    main: function
+    main-label: "Военный товар"
+    game: RPS
+    game-label: "Сыграем в камень-ножницы"
+    greetings:
+      - "Оружие и трофеи. Слабым тут не место."
+      - "Смотри, что осталось с последней стычки."
+      - "Для тех, кто не боится крови."
+    small-talk:
+      - "Дела? Война всегда хорошо кормит торговца."
+      - "Клинок честнее слова."
+      - "Хороший трофей говорит сам за себя."
+      - "Мирным я продаю мало, воинам охотно."
+      - "Не люблю разговоры, люблю сделки."
+      - "Шрамы дороже золота, но золото тоже беру."
+  caravaner:
+    key: "@tag:loveshops_type=caravaner"
+    sound: ENTITY_VILLAGER_YES
+    sound-pitch: 0.9
+    main: function
+    main-label: "Караван"
+    game: CARDS
+    game-label: "Сыграем в карты"
+    greetings:
+      - "Караван пришёл, дороги были неспокойны."
+      - "Сегодняшний груз ждёт покупателя."
+      - "Смотри, что привезли."
+    small-talk:
+      - "Дела? Лошади устали, а мы нет."
+      - "Дорога сегодня была тяжёлая, но груз цел."
+      - "Купцу без охраны нельзя."
+      - "Завтра привезём что-нибудь новое."
+      - "Лучший товар приходит из дальних краёв."
+      - "Каждый день караван, каждый день новости."
+  lostcaravan:
+    key: "@tag:loveshops_type=lostcaravan"
+    sound: ENTITY_VILLAGER_AMBIENT
+    sound-pitch: 0.9
+    main: function
+    main-label: "Помочь каравану"
+    game: DICE
+    game-label: "Сыграем в кости"
+    greetings:
+      - "Слава богам, живой человек. Мы заблудились."
+      - "Помоги, караван сбился с пути."
+      - "Хоть кто-то нашёлся на этой дороге."
+    small-talk:
+      - "Дела? Хуже некуда, но мы держимся."
+      - "Разбойники забрали половину груза."
+      - "Если выручишь, в долгу не останемся."
+      - "Карта промокла, дороги не разобрать."
+      - "Один неверный поворот, и вот мы тут."
+      - "Мы ещё посмеёмся над этим, когда доберёмся."
   winemaker:
     key: "@name:Винодел"
     sound: ENTITY_VILLAGER_YES

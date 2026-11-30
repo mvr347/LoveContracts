@@ -289,12 +289,15 @@ public final class LoveContracts extends JavaPlugin {
             getLogger().warning("LoveCore API is not available: the contract-board NPC is disabled");
             return;
         }
-        // Providers register while plugins enable; check once after startup so a typo or a missing plugin is logged.
-        Bukkit.getScheduler().runTask(this, () -> {
+        // LoveEssential finishes its NPC data asynchronously and registers the provider a second or two after the
+        // first tick (2026-11-30: the check on the first tick logged a false "disabled" warning every start).
+        // The provider is looked up on every use, so nothing is lost meanwhile: check quietly and warn only if it
+        // is still missing after the grace period.
+        Bukkit.getScheduler().runTaskLater(this, () -> {
             if (npcBridge.boundKey() != null) {
                 npcBridge.provider();
             }
-        });
+        }, 20L * 30L);
     }
 
     /**
