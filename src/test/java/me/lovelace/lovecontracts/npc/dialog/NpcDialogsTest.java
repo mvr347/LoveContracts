@@ -41,6 +41,15 @@ class NpcDialogsTest {
     }
 
     @Test
+    void commonHelloAndByeLinesAreVariedAndAvailableToEveryNpc() {
+        var dialogs = bundled();
+        var entry = dialogs.entries().iterator().next();
+        assertTrue(dialogs.helloOf(entry).size() >= 10, "many hello variants");
+        assertTrue(dialogs.byeOf(entry).size() >= 10, "many bye variants");
+        assertEquals(dialogs.helloOf(entry).size(), new HashSet<>(dialogs.helloOf(entry)).size(), "no duplicates");
+    }
+
+    @Test
     void aPlayerNeverGetsTheSameLineTwiceInARow() {
         var dialogs = bundled();
         var entry = dialogs.entries().iterator().next();

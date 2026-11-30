@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * the first being the active quest of this NPC when there is one. Small talk reopens the window with a new line
  * instead of writing to the chat, so spamming it cannot flood the chat.
  */
-public final class NpcDialogWindow {
+public final class NpcDialogWindow implements org.bukkit.event.Listener {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z0-9_\\-.]{1,64}");
@@ -54,6 +54,50 @@ public final class NpcDialogWindow {
     public NpcDialogWindow(LoveContracts plugin, NpcDialogs dialogs) {
         this.plugin = plugin;
         this.dialogs = dialogs;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    /** The NPC a player has just opened a menu with: it greeted them and says goodbye when the menu closes. */
+    private record Talk(String name, NpcDialogs.Entry entry) { }
+
+    private final java.util.Map<java.util.UUID, Talk> talking = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private String speaker(NpcHandle npc, NpcDialogs.Entry entry) {
+        return npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
+    }
+
+    private void say(Player player, String name, String line) {
+        if (line == null || line.isBlank()) return;
+        player.sendMessage(MM.deserialize("<gold>" + name + ":</gold> <gray>" + MM.escapeTags(line) + "</gray>"));
+    }
+
+    /** Chat greeting when the NPC's menu opens; remembered so the farewell follows when it closes. */
+    private void greet(Player player, NpcHandle npc, NpcDialogs.Entry entry) {
+        String name = speaker(npc, entry);
+        say(player, name, dialogs.pick(player.getUniqueId(), entry, "hello", dialogs.helloOf(entry)));
+        talking.put(player.getUniqueId(), new Talk(name, entry));
+        // Nothing opened (the NPC had no menu for this player): nobody to say goodbye to.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && player.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING)
+                talking.remove(player.getUniqueId());
+        });
+    }
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void onClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player) || !talking.containsKey(player.getUniqueId())) return;
+        // Moving from one menu of the NPC to another also closes the first one: say goodbye only when none is left.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) return;
+            if (player.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return;
+            Talk talk = talking.remove(player.getUniqueId());
+            if (talk != null) say(player, talk.name(), dialogs.pick(player.getUniqueId(), talk.entry(), "bye", dialogs.byeOf(talk.entry())));
+        });
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        talking.remove(event.getPlayer().getUniqueId());
     }
 
     /**
@@ -169,14 +213,34 @@ public final class NpcDialogWindow {
         switch (option.kind()) {
             case QUEST -> plugin.getNpcQuestManager().openNpcInteraction(player, option.payload());
             case MAIN -> {
+                greet(player, npc, entry);
                 if (entry.main() == NpcDialogs.Main.BOARD) plugin.getContractBoard().open(player);
                 else plugin.getNpcQuestManager().replayOrdinaryClick(player, npc);
             }
-            case GAME -> playGame(player, npc, entry);
+            case GAME -> confirmGame(player, npc, entry);
             case SMALL_TALK -> smallTalk(player, npc, entry);
             case CLOSE -> {
             }
         }
+    }
+
+    /** A game with an NPC never starts on one click: the confirm menu says who plays what first. */
+    private void confirmGame(Player player, NpcHandle npc, NpcDialogs.Entry entry) {
+        if (!gamesAvailable()) {
+            playGame(player, npc, entry); // says that games are unavailable
+            return;
+        }
+        String label = entry.gameLabel().isBlank() ? dialogs.labels().gameDefault() : entry.gameLabel();
+        var lines = new ArrayList<String>();
+        lines.add("<dark_gray>Игра с NPC");
+        lines.add("  <white>" + MM.escapeTags(speaker(npc, entry)));
+        lines.add("");
+        lines.add("<dark_gray>\u25aa <gray>Что произойдёт:");
+        lines.add("  <gray>" + MM.escapeTags(label) + ", игра начнётся сразу");
+        lines.add("");
+        lines.add("<green>ЛКМ <dark_gray>\u2014 <gray>начать игру");
+        plugin.getContractBoard().confirmCustom(player, "<green>Начать игру", lines,
+                () -> playGame(player, npc, entry), () -> { });
     }
 
     /** Starts the game through LoveActivities' /activities npc, allowed only inside this short metadata window. */

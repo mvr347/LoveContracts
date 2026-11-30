@@ -444,6 +444,8 @@ public final class LoveContracts extends JavaPlugin {
         npcDialogs = me.lovelace.lovecontracts.npc.dialog.NpcDialogs.loadMerged(
                 org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File(getDataFolder(), "npc_dialogs.yml")),
                 defaults);
+        // A reload builds a new window: the old one must stop listening, or every farewell would be said twice.
+        if (npcDialogWindow != null) org.bukkit.event.HandlerList.unregisterAll(npcDialogWindow);
         npcDialogWindow = new me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow(this, npcDialogs);
     }
     public me.lovelace.lovecontracts.manager.FineManager getFineManager() { return fineManager; }
