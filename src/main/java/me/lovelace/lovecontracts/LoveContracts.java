@@ -97,6 +97,7 @@ public final class LoveContracts extends JavaPlugin {
     private me.lovelace.lovecontracts.npc.gui.NpcDialogueGUI npcDialogueGUI;
     private me.lovelace.lovecontracts.npc.dialog.NpcDialogs npcDialogs;
     private me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow npcDialogWindow;
+    private me.lovelace.lovecontracts.npc.relation.NpcRelations npcRelations;
 
     @Override
     public void onEnable() {
@@ -137,6 +138,7 @@ public final class LoveContracts extends JavaPlugin {
 
         npcQuestDatabase = new me.lovelace.lovecontracts.npc.storage.NpcQuestDatabase(this);
         npcQuestDatabase.initialize();
+        npcRelations = new me.lovelace.lovecontracts.npc.relation.NpcRelations(this);
         loadNpcDialogs();
         npcQuestManager = new me.lovelace.lovecontracts.npc.manager.NpcQuestManager(this, npcQuestDatabase);
         npcQuestManager.loadFromConfig();
@@ -362,6 +364,7 @@ public final class LoveContracts extends JavaPlugin {
         HandlerList.unregisterAll(this);
         if (questSidebar != null) questSidebar.close();
         if (npcQuestManager != null) npcQuestManager.close();
+        if (npcRelations != null) npcRelations.close();
         if (contractManager != null) contractManager.shutdown();
         if (registry != null) registry.shutdown();
         if (fineManager != null) fineManager.shutdown();
@@ -436,6 +439,7 @@ public final class LoveContracts extends JavaPlugin {
     public me.lovelace.lovecontracts.npc.manager.NpcQuestManager getNpcQuestManager() { return npcQuestManager; }
     public me.lovelace.lovecontracts.npc.gui.NpcDialogueGUI getNpcDialogueGUI() { return npcDialogueGUI; }
     public me.lovelace.lovecontracts.npc.dialog.NpcDialogs getNpcDialogs() { return npcDialogs; }
+    public me.lovelace.lovecontracts.npc.relation.NpcRelations getNpcRelations() { return npcRelations; }
     public me.lovelace.lovecontracts.npc.dialog.NpcDialogWindow getNpcDialogWindow() { return npcDialogWindow; }
 
     /** Reads npc_dialogs.yml (what each NPC says and which buttons it has); also used by the reload command. */

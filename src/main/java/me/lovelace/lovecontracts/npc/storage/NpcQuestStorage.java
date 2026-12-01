@@ -60,6 +60,7 @@ public final class NpcQuestStorage {
         QuestRefusalStorage.initialize(c);
         ContractIncome.initialize(c);
         me.lovelace.lovecontracts.service.AchievementEntitlements.initialize(c);
+        me.lovelace.lovecontracts.npc.relation.AffinityStorage.initialize(c);
     }
 
     /**
