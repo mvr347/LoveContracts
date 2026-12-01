@@ -58,7 +58,10 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     }
 
     /** The NPC a player has just opened a menu with: it greeted them and says goodbye when the menu closes. */
-    private record Talk(String name, NpcDialogs.Entry entry) { }
+    private record Talk(String name, NpcDialogs.Entry entry, boolean greeted) { }
+
+    /** When a player may be greeted by this NPC again: repeated clicks must not print a new hello every time. */
+    private final java.util.Map<String, Long> helloUntil = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final java.util.Map<java.util.UUID, Talk> talking = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -74,8 +77,14 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     /** Chat greeting when the NPC's menu opens; remembered so the farewell follows when it closes. */
     private void greet(Player player, NpcHandle npc, NpcDialogs.Entry entry) {
         String name = speaker(npc, entry);
-        say(player, name, dialogs.pick(player.getUniqueId(), entry, "hello", dialogs.helloOf(entry)));
-        talking.put(player.getUniqueId(), new Talk(name, entry));
+        String gate = player.getUniqueId() + ":" + entry.id();
+        long now = System.currentTimeMillis();
+        boolean first = helloUntil.getOrDefault(gate, 0L) <= now;
+        if (first) {
+            say(player, name, dialogs.pick(player.getUniqueId(), entry, "hello", dialogs.helloOf(entry)));
+            helloUntil.put(gate, now + Math.max(0, plugin.getConfig().getInt("npc.hello-cooldown-seconds", 120)) * 1000L);
+        }
+        talking.put(player.getUniqueId(), new Talk(name, entry, first));
         // Nothing opened (the NPC had no menu for this player): nobody to say goodbye to.
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.isOnline() && player.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING)
@@ -91,13 +100,14 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             if (!player.isOnline()) return;
             if (player.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return;
             Talk talk = talking.remove(player.getUniqueId());
-            if (talk != null) say(player, talk.name(), dialogs.pick(player.getUniqueId(), talk.entry(), "bye", dialogs.byeOf(talk.entry())));
+            if (talk != null && talk.greeted()) say(player, talk.name(), dialogs.pick(player.getUniqueId(), talk.entry(), "bye", dialogs.byeOf(talk.entry())));
         });
     }
 
     @org.bukkit.event.EventHandler
     public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
         talking.remove(event.getPlayer().getUniqueId());
+        helloUntil.keySet().removeIf(k -> k.startsWith(event.getPlayer().getUniqueId() + ":"));
     }
 
     /**
