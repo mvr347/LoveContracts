@@ -106,6 +106,12 @@ public class NpcQuestManager implements Listener {
     public boolean isBuilderChain(String id) { return builderIds.contains(id); }
 
     /** Every loaded chain, in loading order: the hand-written files first, then the builder's. */
+    /** Personal chains: quest id to the relationship tier an NPC needs to offer it (see npc_personal.yml). */
+    private final Map<String, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier> personal = new HashMap<>();
+
+    /** A personal chain an NPC offers a player now; {@code blocked} when another quest keeps the player from taking it. */
+    public record PersonalOffer(String questId, String name, boolean blocked) { }
+
     public Collection<NpcQuest> allQuests() { return java.util.Collections.unmodifiableCollection(questMap.values()); }
 
     public boolean isQuestboardEnabled(UUID uuid) {
@@ -173,6 +179,28 @@ public class NpcQuestManager implements Listener {
                 readAchievementLinks(id, stories.getConfigurationSection(id));
                 questMap.put(id, quest);
             } catch (Exception error) { plugin.getLogger().log(Level.WARNING, "Invalid NPC story: " + id, error); }
+        }
+        // 2026-11-30: personal chains of NPCs: they are not on the contractor's board; an NPC offers them in its dialog
+        // window to a player it knows well enough (requires-tier, FRIEND by default).
+        personal.clear();
+        File personalFile = new File(plugin.getDataFolder(), "npc_personal.yml");
+        if (!personalFile.exists()) plugin.saveResource("npc_personal.yml", false);
+        ConfigurationSection personalQuests = YamlConfiguration.loadConfiguration(personalFile).getConfigurationSection("npc_quests");
+        if (personalQuests != null) for (String id : personalQuests.getKeys(false)) {
+            ConfigurationSection sec = personalQuests.getConfigurationSection(id);
+            if (sec == null || questMap.containsKey(id) || !sec.getBoolean("enabled", true)) continue;
+            try {
+                NpcQuest quest = parseQuest(id, sec);
+                readAchievementLinks(id, sec);
+                questMap.put(id, quest);
+                me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier need = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.FRIEND;
+                try {
+                    need = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.valueOf(sec.getString("requires-tier", "FRIEND").trim().toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException keepFriend) {
+                    plugin.getLogger().warning("npc_personal.yml: unknown requires-tier in '" + id + "', FRIEND is used");
+                }
+                personal.put(id, need);
+            } catch (Exception error) { plugin.getLogger().log(Level.WARNING, "Invalid personal NPC chain: " + id, error); }
         }
         // chains.yml belongs to the in-game builder; a hand-written chain with the same id wins
         if (chainStore.file().exists()) {
@@ -916,11 +944,29 @@ public class NpcQuestManager implements Listener {
     /** Every loaded chain with its state for this player, in the order of the definition files. */
     public List<ChainView> viewsFor(Player player) {
         List<ChainView> views = new ArrayList<>(questMap.size());
-        for (NpcQuest quest : questMap.values()) views.add(viewOf(player, quest));
+        for (NpcQuest quest : questMap.values()) if (!personal.containsKey(quest.getId())) views.add(viewOf(player, quest));
         return views;
     }
 
     public NpcQuest getQuest(String id) { return questMap.get(id); }
+
+    /**
+     * The personal chains this NPC offers the player: those of this NPC whose tier the player has reached and that are
+     * available (not taken, not done). Empty while the player's quest state is still loading.
+     */
+    public List<PersonalOffer> personalOffers(Player player, dev.lovelace.lovecore.api.npc.NpcHandle npc,
+                                              me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier) {
+        List<PersonalOffer> out = new ArrayList<>();
+        if (personal.isEmpty() || npc == null || !completed.containsKey(player.getUniqueId())) return out;
+        boolean full = activeCount(player) >= maxActive();
+        for (NpcQuest quest : questMap.values()) {
+            var need = personal.get(quest.getId());
+            if (need == null || !tier.atLeast(need) || !matches(quest.getNpcKey(), npc.key()) || !available(player, quest)) continue;
+            out.add(new PersonalOffer(quest.getId(),
+                    net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(quest.getDisplayName()), full));
+        }
+        return out;
+    }
 
     public int activeCount(Player player) {
         return activePlayerQuests.getOrDefault(player.getUniqueId(), Map.of()).size();

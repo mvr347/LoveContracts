@@ -1,0 +1,296 @@
+# ============================================================
+# 2026-11-30: личные цепочки NPC. Их нет на доске контрактщика: NPC сам предлагает такую цепочку кнопкой
+# [ЛИЧНОЕ] в своём окне диалога, когда относится к игроку достаточно хорошо (ступень requires-tier, по умолчанию
+# FRIEND - «Приятель»; очки отношения копятся у каждого NPC отдельно, см. npc.relations в config.yml).
+# Это исключение из правила «поручения выдаёт только контрактщик»: личная цепочка - награда за дружбу с конкретным NPC.
+# Формат тот же, что в npc_stories.yml; npc-key - только @actor:<имя из npc-actors в config.yml>. Цепочка одноразовая.
+# Пока идёт другое поручение, кнопка серая («сначала завершите текущее поручение»): ограничение quests.max-active действует.
+# ============================================================
+data-version: 1
+
+npc_quests:
+  personal_hunter_wolf:
+    enabled: true
+    npc-key: "@actor:hunter"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Тропа серого волка</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Охотник доверил вам то, что не рассказывал никому: старый волк снова вышел к деревне, и его надо уберечь."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Охотник:</yellow> Раз уж мы друзья, расскажу то, о чём молчал годами."
+          - "<yellow>Охотник:</yellow> Старый волк, которого я когда-то отпустил, снова вышел к деревне. Помоги мне сделать так, чтобы его не тронули."
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: VISIT_NPC
+        target-npc-key: "@actor:herald"
+        target-npc-name: "Глашатай"
+        description: "Попросите глашатая пока не объявлять охоту"
+        dialogue:
+          text:
+            - "<yellow>Глашатай:</yellow> Об охоте на волка пока не объявляю. Передай охотнику, что я держу слово."
+          options:
+            - {text: "Передать просьбу", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+      - step: 2
+        type: MINE_MATERIAL
+        material: OAK_LOG
+        count: 32
+        description: "Заготовьте 32 дубовых бревна для ограды"
+      - step: 3
+        type: DELIVER_ITEM
+        material: OAK_LOG
+        count: 32
+        target-npc-key: "@actor:hunter"
+        target-npc-name: "Охотник"
+        description: "Передайте охотнику 32 дубовых бревна"
+        dialogue:
+          text:
+            - "<yellow>Охотник:</yellow> Хорошая ограда. Теперь волк не зайдёт к людям, а люди не пойдут на волка."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+    rewards:
+      money: 260
+
+  personal_innkeeper_cask:
+    enabled: true
+    npc-key: "@actor:innkeeper"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Бочка для особого случая</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Трактирщик решил наконец открыть бочку из угла и просит помочь собрать всё для праздника."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Трактирщик:</yellow> Помнишь бочку в углу, про которую я рассказывал? Пора её открывать."
+          - "<yellow>Трактирщик:</yellow> Но нужна новая, чтобы старая не стояла пустой. Поможешь?"
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: CRAFT_ITEM
+        material: BARREL
+        count: 1
+        description: "Скрафтите бочку"
+      - step: 2
+        type: DELIVER_ITEM
+        material: BARREL
+        count: 1
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику бочку"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Крепкая работа. Теперь будет куда перелить, когда придёт время."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 3
+        type: VISIT_NPC
+        target-npc-key: "@actor:commissioner"
+        target-npc-name: "Комиссионер"
+        description: "Сообщите комиссионеру, что у трактирщика праздник"
+        dialogue:
+          text:
+            - "<yellow>Комиссионер:</yellow> Праздник так праздник. Отправлю пару лотов к его столу, пусть будет весело."
+          options:
+            - {text: "Сообщить", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+    rewards:
+      money: 240
+
+  personal_craftsman_anvil:
+    enabled: true
+    npc-key: "@actor:craftsman"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Наковальня для друга</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Ремесленник хочет выковать для вас что-то особенное, но ему нужно железо и совет дуэлянта."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Ремесленник:</yellow> У меня есть заготовка, которую я берёг для достойного человека."
+          - "<yellow>Ремесленник:</yellow> Для неё нужно железо и мнение того, кто знает толк в клинках. Сходишь?"
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: DELIVER_ITEM
+        material: IRON_INGOT
+        count: 24
+        target-npc-key: "@actor:craftsman"
+        target-npc-name: "Ремесленник"
+        description: "Передайте ремесленнику 24 железных слитка"
+        dialogue:
+          text:
+            - "<yellow>Ремесленник:</yellow> Металл чистый, отличный. Теперь остался совет дуэлянта."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 2
+        type: VISIT_NPC
+        target-npc-key: "@actor:duelist"
+        target-npc-name: "Дуэлянт"
+        description: "Спросите у дуэлянта о балансе клинка"
+        dialogue:
+          text:
+            - "<yellow>Дуэлянт:</yellow> Баланс решает всё. Пусть ремесленник уменьшит гарду на палец, и клинок запоёт."
+          options:
+            - {text: "Выслушать совет", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+      - step: 3
+        type: VISIT_NPC
+        target-npc-key: "@actor:craftsman"
+        target-npc-name: "Ремесленник"
+        description: "Вернитесь к ремесленнику с советом"
+        dialogue:
+          text:
+            - "<yellow>Ремесленник:</yellow> Палец от гарды, и правда! Вот это глаз. Получай, это тебе от души."
+          options:
+            - {text: "Передать совет", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+    rewards:
+      money: 300
+
+  personal_herald_letter:
+    enabled: true
+    npc-key: "@actor:herald"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Письмо, которое нельзя зачитать</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Глашатай доверил вам письмо, которое не решается зачитать вслух, и просит передать его тихо."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Глашатай:</yellow> У меня есть письмо, которое нельзя зачитывать на площади."
+          - "<yellow>Глашатай:</yellow> Оно для счётовода, а потом ответ нужно отнести комиссионеру. Только никому ни слова."
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: VISIT_NPC
+        target-npc-key: "@actor:banker"
+        target-npc-name: "Счётовод"
+        description: "Передайте письмо счётоводу"
+        dialogue:
+          text:
+            - "<yellow>Счётовод:</yellow> Письмо получено. Ответ уже готов, передай его комиссионеру."
+          options:
+            - {text: "Отдать письмо", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+      - step: 2
+        type: VISIT_NPC
+        target-npc-key: "@actor:commissioner"
+        target-npc-name: "Комиссионер"
+        description: "Передайте ответ комиссионеру"
+        dialogue:
+          text:
+            - "<yellow>Комиссионер:</yellow> Понял. Дело будет улажено без шума, спасибо за такт."
+          options:
+            - {text: "Отдать ответ", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+      - step: 3
+        type: VISIT_NPC
+        target-npc-key: "@actor:herald"
+        target-npc-name: "Глашатай"
+        description: "Вернитесь к глашатаю и доложите"
+        dialogue:
+          text:
+            - "<yellow>Глашатай:</yellow> Значит, всё тихо. Ты настоящий друг, этого я не забуду."
+          options:
+            - {text: "Доложить", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+    rewards:
+      money: 200
+
+  personal_banker_ledger:
+    enabled: true
+    npc-key: "@actor:banker"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Лишняя строка в книге</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Счётовод нашёл в книге строку, которой там быть не должно, и просит помочь разобраться без лишнего шума."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Счётовод:</yellow> В моей книге появилась строка, которой я не писал. Хочу разобраться тихо."
+          - "<yellow>Счётовод:</yellow> Сначала нужно золото на проверку, потом поговорить с феодалом. Поможешь?"
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: DELIVER_ITEM
+        material: GOLD_INGOT
+        count: 8
+        target-npc-key: "@actor:banker"
+        target-npc-name: "Счётовод"
+        description: "Передайте счётоводу 8 золотых слитков на проверку"
+        dialogue:
+          text:
+            - "<yellow>Счётовод:</yellow> Слитки настоящие, это уже хорошо. Теперь поговори с феодалом."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 2
+        type: VISIT_NPC
+        target-npc-key: "@actor:feudal"
+        target-npc-name: "Феодал"
+        description: "Расспросите феодала о странной записи"
+        dialogue:
+          text:
+            - "<yellow>Феодал:</yellow> Запись не моя, но почерк знакомый. Скажи счётоводу, пусть проверит ключи от хранилища."
+          options:
+            - {text: "Расспросить", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+      - step: 3
+        type: VISIT_NPC
+        target-npc-key: "@actor:banker"
+        target-npc-name: "Счётовод"
+        description: "Вернитесь к счётоводу с ответом"
+        dialogue:
+          text:
+            - "<yellow>Счётовод:</yellow> Ключи! Конечно. Вот и всё объяснение. Благодарю, ты меня выручил."
+          options:
+            - {text: "Рассказать", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+    rewards:
+      money: 280
+
