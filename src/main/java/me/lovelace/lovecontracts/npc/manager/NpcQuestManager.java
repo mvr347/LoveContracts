@@ -1317,7 +1317,7 @@ public class NpcQuestManager implements Listener {
             // The NPC answers in character, in the chat (the window button stays clickable).
             String who = npc != null && npc.name() != null ? net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
                     .escapeTags(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(npc.name())) : "";
-            tell(player, "<gold>" + who + ":</gold> <gray>Ты ещё не принёс <white>" + goods + "</white>. У тебя только <white>"
+            tell(player, "<gold>[" + who + "]</gold> <dark_gray>>></dark_gray> <gray>Ты ещё не принёс <white>" + goods + "</white>. У тебя только <white>"
                     + have + "</white>.</gray>");
             player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
