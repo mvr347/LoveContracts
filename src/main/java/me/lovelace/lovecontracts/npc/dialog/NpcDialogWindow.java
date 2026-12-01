@@ -68,7 +68,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
 
     private void say(Player player, String name, String line) {
         if (line == null || line.isBlank()) return;
-        player.sendMessage(MM.deserialize("<gold>" + name + ":</gold> <gray>" + MM.escapeTags(line) + "</gray>"));
+        player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
     }
 
     /** Chat greeting when the NPC's menu opens; remembered so the farewell follows when it closes. */
@@ -153,7 +153,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (line.isBlank()) return;
         voice(player, entry);
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
-        player.sendMessage(MM.deserialize("<gold>" + name + ":</gold> <gray>" + MM.escapeTags(line) + "</gray>"));
+        player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
     }
 
     /** Forgets the talk timers of a player who left. */
