@@ -99,4 +99,28 @@ class NpcDialogsTest {
         assertFalse(gate.allowLine(p, "loading", 2500, 4000));
         assertTrue(gate.allowLine(p, "loading", 7000, 4000), "the window passes");
     }
+
+    @Test
+    void extraLinesReachAServerThatKeptItsOldFileUnlessItOptsOut() {
+        var in = getClass().getClassLoader().getResourceAsStream("npc_dialogs.yml");
+        var defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        var old = new YamlConfiguration();
+        old.set("common.hello", List.of("Привет"));
+        old.set("common.bye", List.of("Пока"));
+        old.set("npcs.contractor.key", "@contractor");
+        old.set("npcs.contractor.greetings", List.of("Старое"));
+        old.set("npcs.contractor.small-talk", List.of("Старая болтовня"));
+        old.set("npcs.hunter.key", "@actor:hunter");
+        old.set("npcs.hunter.greetings", List.of("Охота"));
+        old.set("npcs.hunter.small-talk", List.of("Следы"));
+        old.set("npcs.hunter.more-greetings", List.of());
+        var dialogs = NpcDialogs.loadMerged(old, defaults);
+        var contractor = dialogs.entries().stream().filter(e -> e.id().equals("contractor")).findFirst().orElseThrow();
+        var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
+        assertTrue(contractor.greetings().contains("Старое") && contractor.greetings().size() > 3, "own line kept, extras added");
+        assertTrue(contractor.smallTalk().size() > 5);
+        assertEquals(List.of("Охота"), hunter.greetings(), "the server opted out of extra greetings");
+        assertTrue(hunter.smallTalk().size() > 1, "small talk extras still added");
+        assertTrue(dialogs.helloOf(contractor).size() > 1, "common extras added");
+    }
 }

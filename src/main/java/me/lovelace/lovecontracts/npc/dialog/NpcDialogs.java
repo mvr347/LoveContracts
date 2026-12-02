@@ -46,7 +46,9 @@ public final class NpcDialogs {
         NpcDialogs dialogs = load(server);
         NpcDialogs bundled = load(defaults);
         if (dialogs.commonHello.isEmpty()) dialogs.commonHello = bundled.commonHello;
+        else if (!has(server, "common.more-hello")) dialogs.commonHello = joined(dialogs.commonHello, extras(defaults, "common.more-hello"));
         if (dialogs.commonBye.isEmpty()) dialogs.commonBye = bundled.commonBye;
+        else if (!has(server, "common.more-bye")) dialogs.commonBye = joined(dialogs.commonBye, extras(defaults, "common.more-bye"));
         for (Entry entry : bundled.entries.values()) {
             Entry have = dialogs.entries.get(entry.id());
             if (have == null) dialogs.entries.put(entry.id(), entry);
@@ -58,8 +60,42 @@ public final class NpcDialogs {
                 dialogs.entries.put(entry.id(), new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(),
                         have.gameLabel(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
             }
+            if (have != null) addExtraLines(dialogs, server, defaults, entry.id());
         }
         return dialogs;
+    }
+
+    /**
+     * 2026-11-30: new lines shipped by an update live under more-greetings / more-small-talk (and common.more-hello /
+     * more-bye) of the bundled file. They are appended to a server's own lists, otherwise a server that kept its old
+     * file would never get them. A server opts out of an NPC's extras by writing the same key itself (even empty).
+     */
+    private static void addExtraLines(NpcDialogs dialogs, ConfigurationSection server, ConfigurationSection defaults, String id) {
+        Entry have = dialogs.entries.get(id);
+        if (have == null) return;
+        String base = "npcs." + id + ".";
+        List<String> greetings = has(server, base + "more-greetings") ? have.greetings()
+                : joined(have.greetings(), extras(defaults, base + "more-greetings"));
+        List<String> talk = has(server, base + "more-small-talk") ? have.smallTalk()
+                : joined(have.smallTalk(), extras(defaults, base + "more-small-talk"));
+        if (greetings.equals(have.greetings()) && talk.equals(have.smallTalk())) return;
+        dialogs.entries.put(id, new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(), have.gameLabel(),
+                greetings, talk, have.sound(), have.pitch(), have.hello(), have.bye()));
+    }
+
+    private static boolean has(ConfigurationSection root, String path) {
+        return root != null && root.contains(path);
+    }
+
+    private static List<String> extras(ConfigurationSection root, String path) {
+        return root == null ? List.of() : root.getStringList(path);
+    }
+
+    /** The lists joined without duplicates, order kept. */
+    private static List<String> joined(List<String> first, List<String> second) {
+        var out = new java.util.LinkedHashSet<String>(first);
+        out.addAll(second);
+        return List.copyOf(out);
     }
 
     public static NpcDialogs load(ConfigurationSection root) {
@@ -70,8 +106,8 @@ public final class NpcDialogs {
         NpcDialogs dialogs = new NpcDialogs(labels);
         ConfigurationSection common = root == null ? null : root.getConfigurationSection("common");
         if (common != null) {
-            dialogs.commonHello = List.copyOf(common.getStringList("hello"));
-            dialogs.commonBye = List.copyOf(common.getStringList("bye"));
+            dialogs.commonHello = joined(common.getStringList("hello"), common.getStringList("more-hello"));
+            dialogs.commonBye = joined(common.getStringList("bye"), common.getStringList("more-bye"));
         }
         ConfigurationSection npcs = root == null ? null : root.getConfigurationSection("npcs");
         if (npcs == null) return dialogs;
@@ -87,8 +123,8 @@ public final class NpcDialogs {
             String game = s.getString("game", "");
             dialogs.entries.put(id, new Entry(id, s.getString("key").trim(), main,
                     s.getString("main-label", ""), game == null ? "" : game.trim().toUpperCase(Locale.ROOT),
-                    s.getString("game-label", ""), List.copyOf(s.getStringList("greetings")),
-                    List.copyOf(s.getStringList("small-talk")), s.getString("sound", "").trim(),
+                    s.getString("game-label", ""), joined(s.getStringList("greetings"), s.getStringList("more-greetings")),
+                    joined(s.getStringList("small-talk"), s.getStringList("more-small-talk")), s.getString("sound", "").trim(),
                     (float) s.getDouble("sound-pitch", 1.0), List.copyOf(s.getStringList("hello")), List.copyOf(s.getStringList("bye"))));
         }
         return dialogs;
