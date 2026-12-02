@@ -1354,7 +1354,7 @@ public class NpcQuestManager implements Listener {
         var relations = plugin.getNpcRelations();
         String key = resolveKey(quest.getNpcKey());
         if (relations == null || key == null) return;
-        String name = plugin.getNpcBridge().provider().flatMap(p -> p.byKey(key)).map(dev.lovelace.lovecore.api.npc.NpcHandle::name).orElse("");
+        String name = plugin.getNpcBridge().provider().flatMap(p -> p.byKey(key)).map(dev.lovelace.lovecore.api.npc.NpcHandle::name).map(n -> net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(n)).orElse("");
         relations.award(player, key, name, reason);
     }
 

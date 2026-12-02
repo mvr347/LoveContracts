@@ -160,20 +160,21 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
 
     /** Player + NPC to the moment they may hear another story. */
     private final java.util.Map<String, Long> storyUntil = new java.util.concurrent.ConcurrentHashMap<>();
-    /** Player + NPC to the day of their last "visit" gain, so only the first talk of a day counts as a visit. */
-    private final java.util.Map<String, Long> visitDay = new java.util.concurrent.ConcurrentHashMap<>();
     /** Stories of an NPC a player already heard this session (indexes), so a story is not told twice in a row. */
     private final java.util.Map<String, java.util.Set<Integer>> heardStories = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The NPC's name without tags and without escaping (NpcRelations escapes it itself). */
+    private String plainName(NpcHandle npc, NpcDialogs.Entry entry) {
+        return npc.name() != null && !npc.name().isBlank() ? MM.stripTags(npc.name()) : entry.id();
+    }
 
     private String speakerName(NpcHandle npc, NpcDialogs.Entry entry) {
         return npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
     }
 
     private void awardVisit(Player player, NpcHandle npc, String name) {
-        long today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay();
-        String key = player.getUniqueId() + ":" + npc.key();
-        Long last = visitDay.put(key, today);
-        if (last == null || last != today) plugin.getNpcRelations().award(player, npc.key(), name, "visit");
+        var relations = plugin.getNpcRelations();
+        if (relations != null && !relations.gainedToday(player.getUniqueId(), npc.key())) relations.award(player, npc.key(), name, "visit");
     }
 
     /** The line under the NPC's speech: how this NPC regards the player and what the next step needs. */
@@ -224,7 +225,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         for (String line : lines) {
             player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
         }
-        if (relations != null) relations.award(player, npc.key(), name, "story");
+        if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "story");
     }
 
     /** Player + NPC to the moment they may chat again. */
@@ -252,7 +253,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
                 : dialogs.pick(player.getUniqueId(), entry, "talk", entry.smallTalk());
         if (line.isBlank()) return;
         voice(player, entry);
-        if (relations != null) relations.award(player, npc.key(), speakerName(npc, entry), "small-talk");
+        if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "small-talk");
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
         player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
     }
@@ -261,7 +262,6 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     public void forget(java.util.UUID player) {
         smallTalkUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
         storyUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
-        visitDay.keySet().removeIf(k -> k.startsWith(player + ":"));
         heardStories.keySet().removeIf(k -> k.startsWith(player + ":"));
     }
 
@@ -286,10 +286,11 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         String speech = line != null ? line : dialogs.pick(player.getUniqueId(), entry, "greeting", entry.greetings());
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
         var relations = plugin.getNpcRelations();
+        // Coming to talk to an NPC again on a new day is the first thing that warms it up: counted before the tier is read,
+        // so the window already shows the new tier and its buttons.
+        if (line == null && relations != null) awardVisit(player, npc, plainName(npc, entry));
         var tier = relations == null ? me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER : relations.tier(player, npc.key());
         var flavor = dialogs.flavorOf(entry);
-        // Coming to talk to an NPC again on a new day is the first thing that warms it up.
-        if (line == null && relations != null) awardVisit(player, npc, name);
         boolean storyOffered = tier.atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE)
                 && (!flavor.stories().isEmpty() || !flavor.rumors().isEmpty());
         var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),

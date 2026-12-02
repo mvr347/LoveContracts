@@ -47,6 +47,21 @@ public final class NpcRelations implements Listener {
 
     public void close() {
         writer.shutdown();
+        try {
+            // The last gains must reach the database before it is closed.
+            if (!writer.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                plugin.getLogger().warning("NPC affinity writes were still pending at shutdown");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Whether the player already gained points with this NPC today (the "first talk of the day" bonus is taken). */
+    public boolean gainedToday(UUID player, String npcKey) {
+        var rows = cache.get(player);
+        var row = rows == null || npcKey == null ? null : rows.get(npcKey);
+        return row != null && row.day() == LocalDate.now(ZoneOffset.UTC).toEpochDay() && row.gainedToday() > 0;
     }
 
     @EventHandler
@@ -64,6 +79,7 @@ public final class NpcRelations implements Listener {
             try (var c = plugin.getDatabase().getConnection()) {
                 var rows = AffinityStorage.load(c, uuid);
                 // A gain made while the load was running is kept: the loaded rows only fill what is still missing.
+                if (!plugin.isEnabled()) return;
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (Bukkit.getPlayer(uuid) == null) return;
                     var live = cache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
@@ -110,7 +126,10 @@ public final class NpcRelations implements Listener {
     public int award(Player player, String npcKey, String npcName, String reason) {
         if (player == null || npcKey == null || npcKey.isBlank() || !plugin.getConfig().getBoolean("npc.relations.enabled", true)) return 0;
         UUID uuid = player.getUniqueId();
-        var rows = cache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
+        // Only load() creates a player's map, so "map present" means "loaded from the database": a gain made before the
+        // load finished, or after the player left, is dropped instead of overwriting the stored points with a smaller value.
+        var rows = cache.get(uuid);
+        if (rows == null || !player.isOnline()) return 0;
         int base = plugin.getConfig().getInt("npc.relations.gains." + reason, 0);
         int amount = NpcAffinity.gain(base, mood(uuid));
         if (amount <= 0) return 0;
