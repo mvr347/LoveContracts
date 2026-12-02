@@ -112,7 +112,16 @@ public class NpcQuestManager implements Listener {
     /** A personal chain an NPC offers a player now; {@code blocked} when another quest keeps the player from taking it. */
     public record PersonalOffer(String questId, String name, boolean blocked) { }
 
-    public Collection<NpcQuest> allQuests() { return java.util.Collections.unmodifiableCollection(questMap.values()); }
+    /**
+     * The chains the contractor's board and the contract signs list. Personal chains are left out (they are an NPC's own
+     * offer to a friend), which also keeps the slot numbers of existing signs where they were.
+     */
+    /** Every loaded chain id, personal ones included (id collision checks, command completion). */
+    public java.util.Set<String> allQuestIds() { return java.util.Set.copyOf(questMap.keySet()); }
+
+    public Collection<NpcQuest> allQuests() {
+        return questMap.values().stream().filter(q -> !personal.containsKey(q.getId())).toList();
+    }
 
     public boolean isQuestboardEnabled(UUID uuid) {
         return uuid == null || questboardEnabled.getOrDefault(uuid, true);
@@ -640,7 +649,20 @@ public class NpcQuestManager implements Listener {
         begin(player, quest, 0);
     }
 
+    /** A personal chain may only be taken by a player the giver NPC knows well enough, whatever way it is reached. */
+    private boolean personalAllowed(Player player, NpcQuest quest) {
+        var need = personal.get(quest.getId());
+        if (need == null) return true;
+        var relations = plugin.getNpcRelations();
+        String key = resolveKey(quest.getNpcKey());
+        return relations != null && key != null && relations.tier(player, key).atLeast(need);
+    }
+
     private void begin(Player player, NpcQuest quest, int initialBonusInteractions) {
+        if (!personalAllowed(player, quest)) {
+            tell(player, "<yellow>Этот человек пока недостаточно вам доверяет для такого дела.</yellow>");
+            return;
+        }
         if (activePlayerQuests.getOrDefault(player.getUniqueId(), Map.of()).size() + pending.stream().filter(k -> k.startsWith(player.getUniqueId() + ":")).count() >= maxActive()) {
             player.sendMessage(mm.deserialize(maxActive() == 1 ? "<yellow>Сначала завершите текущее поручение.</yellow>"
                     : "<yellow>Сначала завершите одно из активных поручений.</yellow>")); return;
@@ -1383,7 +1405,7 @@ public class NpcQuestManager implements Listener {
 
     public void openOffer(Player player, String id) {
         NpcQuest quest = questMap.get(id);
-        if (quest == null || !available(player, quest)) return;
+        if (quest == null || !available(player, quest) || !personalAllowed(player, quest)) return;
         var npc = plugin.getNpcBridge().provider().flatMap(p -> java.util.Optional.ofNullable(resolveKey(quest.getNpcKey())).flatMap(p::byKey)).orElse(null);
         if (!canInteract(player, npc)) { tell(player, "<yellow>Подойдите к заказчику этого поручения.</yellow>"); return; }
         String mood = mood(player);

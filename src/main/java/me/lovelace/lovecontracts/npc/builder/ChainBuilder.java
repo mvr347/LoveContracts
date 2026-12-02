@@ -59,7 +59,7 @@ public final class ChainBuilder {
         boolean exists = all.containsKey(draft.id());
         if (asNew) {
             Set<String> taken = new java.util.HashSet<>(all.keySet());
-            for (var quest : manager().allQuests()) taken.add(quest.getId());
+            taken.addAll(manager().allQuestIds());
             toSave = draft.copyAs(ChainDraft.nextVersionId(draft.id(), taken));
         } else if (!exists && manager().getQuest(draft.id()) != null) {
             return Result.fail("Идентификатор «" + draft.id() + "» уже занят цепочкой из другого файла");
