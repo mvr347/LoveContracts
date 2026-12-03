@@ -162,7 +162,7 @@ public final class ChainAdminCommand {
 
     private static List<String> chainIds(LoveContracts plugin) {
         List<String> ids = new ArrayList<>();
-        if (plugin.getNpcQuestManager() != null) plugin.getNpcQuestManager().allQuests().forEach(q -> ids.add(q.getId()));
+        if (plugin.getNpcQuestManager() != null) ids.addAll(plugin.getNpcQuestManager().allQuestIds());
         return ids;
     }
 

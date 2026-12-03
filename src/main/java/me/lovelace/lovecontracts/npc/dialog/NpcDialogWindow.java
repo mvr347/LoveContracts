@@ -30,7 +30,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z0-9_\\-.]{1,64}");
 
-    public enum Kind { QUEST, MAIN, GAME, SMALL_TALK, STORY, CLOSE }
+    public enum Kind { QUEST, PERSONAL, MAIN, GAME, SMALL_TALK, STORY, CLOSE }
 
     /** Payload of the greyed-out talk button. */
     static final String DONE = "done";
@@ -126,9 +126,25 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
                                        boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
                                        boolean storyOffered, boolean storyReady) {
+        return options(entry, labels, quests, gamesAvailable, smallTalkReady, talkLabel, storyOffered, storyReady, List.of());
+    }
+
+    /**
+     * The buttons with the NPC's personal chains too (2026-11-30): offered only to a player the NPC knows well. A chain
+     * the player cannot take now (another quest is running) is greyed out and says why.
+     */
+    public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
+                                       boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
+                                       boolean storyOffered, boolean storyReady,
+                                       List<me.lovelace.lovecontracts.npc.manager.NpcQuestManager.PersonalOffer> personalOffers) {
         List<Option> out = new ArrayList<>();
         // Always clickable: without the goods the NPC answers in the chat that they are not here yet.
         for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
+        for (var offer : personalOffers) {
+            out.add(offer.blocked()
+                    ? new Option(Kind.PERSONAL, "[ЛИЧНОЕ] " + offer.name() + " (сначала завершите текущее поручение)", DONE)
+                    : new Option(Kind.PERSONAL, "[ЛИЧНОЕ] " + offer.name(), offer.questId()));
+        }
         if (entry.main() != NpcDialogs.Main.NONE && !entry.mainLabel().isBlank()) {
             out.add(new Option(Kind.MAIN, entry.mainLabel(), entry.main().name()));
         }
@@ -295,17 +311,18 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
                 && (!flavor.stories().isEmpty() || !flavor.rumors().isEmpty());
         var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
                 smallTalkReady(player, entry), dialogs.pick(player.getUniqueId(), entry, "talk-label", flavor.talkLabels()),
-                storyOffered, storyReady(player, npc));
+                storyOffered, storyReady(player, npc),
+                plugin.getNpcQuestManager().personalOffers(player, npc, tier).stream().limit(2).toList());
 
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
-            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY) && DONE.equals(option.payload())) {
+            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL) && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
                 continue;
             }
-            buttons.add(ActionButton.create(MM.deserialize(option.kind() == Kind.QUEST
+            buttons.add(ActionButton.create(MM.deserialize(option.kind() == Kind.QUEST || option.kind() == Kind.PERSONAL
                             ? "<gold>" + MM.escapeTags(option.label()) : "<white>" + MM.escapeTags(option.label())),
                     null, 260, DialogAction.customClick((response, audience) -> {
                         if (!(audience instanceof Player actor) || !actor.getUniqueId().equals(player.getUniqueId())
@@ -334,6 +351,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             case GAME -> confirmGame(player, npc, entry);
             case SMALL_TALK -> smallTalk(player, npc, entry);
             case STORY -> story(player, npc, entry);
+            case PERSONAL -> plugin.getNpcQuestManager().openNpcInteraction(player, option.payload());
             case CLOSE -> {
             }
         }
