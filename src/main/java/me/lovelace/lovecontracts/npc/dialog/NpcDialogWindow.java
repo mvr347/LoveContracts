@@ -30,7 +30,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z0-9_\\-.]{1,64}");
 
-    public enum Kind { QUEST, MAIN, GAME, SMALL_TALK, CLOSE }
+    public enum Kind { QUEST, MAIN, GAME, SMALL_TALK, STORY, CLOSE }
 
     /** Payload of the greyed-out talk button. */
     static final String DONE = "done";
@@ -116,6 +116,16 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
      */
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
                                        boolean gamesAvailable, boolean smallTalkReady) {
+        return options(entry, labels, quests, gamesAvailable, smallTalkReady, "", false, false);
+    }
+
+    /**
+     * The same buttons with the relationship extras: {@code talkLabel} words the talk button differently each time,
+     * and a story button appears once the NPC knows the player well enough (greyed while it has nothing new to tell).
+     */
+    public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
+                                       boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
+                                       boolean storyOffered, boolean storyReady) {
         List<Option> out = new ArrayList<>();
         // Always clickable: without the goods the NPC answers in the chat that they are not here yet.
         for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
@@ -126,8 +136,13 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             out.add(new Option(Kind.GAME, entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel(), entry.game()));
         }
         // The talk button stays after a talk but is greyed out ("already talked") until the cooldown is over.
-        out.add(smallTalkReady ? new Option(Kind.SMALL_TALK, labels.smallTalk(), "")
+        String talk = talkLabel == null || talkLabel.isBlank() ? labels.smallTalk() : talkLabel;
+        out.add(smallTalkReady ? new Option(Kind.SMALL_TALK, talk, "")
                 : new Option(Kind.SMALL_TALK, labels.smallTalkDone(), DONE));
+        if (storyOffered) {
+            out.add(storyReady ? new Option(Kind.STORY, labels.story(), "")
+                    : new Option(Kind.STORY, labels.storyDone(), DONE));
+        }
         out.add(new Option(Kind.CLOSE, labels.close(), ""));
         return out;
     }
@@ -141,6 +156,76 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     private Component spacer() {
         int lines = Math.max(0, Math.min(12, plugin.getConfig().getInt("npc.dialog-spacer-lines")));
         return Component.text(" \n".repeat(Math.max(1, lines)));
+    }
+
+    /** Player + NPC to the moment they may hear another story. */
+    private final java.util.Map<String, Long> storyUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Stories of an NPC a player already heard this session (indexes), so a story is not told twice in a row. */
+    private final java.util.Map<String, java.util.Set<Integer>> heardStories = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The NPC's name without tags and without escaping (NpcRelations escapes it itself). */
+    private String plainName(NpcHandle npc, NpcDialogs.Entry entry) {
+        return npc.name() != null && !npc.name().isBlank() ? MM.stripTags(npc.name()) : entry.id();
+    }
+
+    private String speakerName(NpcHandle npc, NpcDialogs.Entry entry) {
+        return npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
+    }
+
+    private void awardVisit(Player player, NpcHandle npc, String name) {
+        var relations = plugin.getNpcRelations();
+        if (relations != null && !relations.gainedToday(player.getUniqueId(), npc.key())) relations.award(player, npc.key(), name, "visit");
+    }
+
+    /** The line under the NPC's speech: how this NPC regards the player and what the next step needs. */
+    private Component relationLine(Player player, NpcHandle npc, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier) {
+        var relations = plugin.getNpcRelations();
+        if (relations == null) return Component.empty();
+        int points = relations.points(player.getUniqueId(), npc.key());
+        int next = me.lovelace.lovecontracts.npc.relation.NpcAffinity.nextThreshold(points, relations.thresholds());
+        String progress = next < 0 ? "" : " <dark_gray>(" + points + "/" + next + ")</dark_gray>";
+        return MM.deserialize("<dark_gray>Отношение: <gold>" + tier.label() + "</gold>" + progress);
+    }
+
+    private boolean storyReady(Player player, NpcHandle npc) {
+        Long until = storyUntil.get(player.getUniqueId() + ":" + npc.key());
+        return until == null || until <= System.currentTimeMillis();
+    }
+
+    /**
+     * The story button: the NPC tells a story it only tells to people this close (one the player has not heard yet),
+     * or, when there is none, a rumour. Told in the chat; the button rests for a while afterwards.
+     */
+    private void story(Player player, NpcHandle npc, NpcDialogs.Entry entry) {
+        if (!storyReady(player, npc)) return;
+        var relations = plugin.getNpcRelations();
+        var tier = relations == null ? me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER : relations.tier(player, npc.key());
+        if (!tier.atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE)) return;
+        var flavor = dialogs.flavorOf(entry);
+        String memory = player.getUniqueId() + ":" + npc.key();
+        var heard = heardStories.computeIfAbsent(memory, k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
+        var open = new ArrayList<Integer>();
+        for (int i = 0; i < flavor.stories().size(); i++) {
+            if (tier.atLeast(flavor.stories().get(i).tier()) && !heard.contains(i)) open.add(i);
+        }
+        List<String> lines;
+        if (!open.isEmpty()) {
+            int index = open.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(open.size()));
+            heard.add(index);
+            lines = flavor.stories().get(index).lines();
+        } else {
+            String rumor = dialogs.pick(player.getUniqueId(), entry, "rumor", flavor.rumors());
+            if (rumor.isBlank()) return;
+            lines = List.of(rumor);
+        }
+        long cooldown = Math.max(0, plugin.getConfig().getInt("npc.relations.story-cooldown-seconds", 90)) * 1000L;
+        storyUntil.put(memory, System.currentTimeMillis() + cooldown);
+        voice(player, entry);
+        String name = speakerName(npc, entry);
+        for (String line : lines) {
+            player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
+        }
+        if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "story");
     }
 
     /** Player + NPC to the moment they may chat again. */
@@ -159,9 +244,16 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (!smallTalkReady(player, entry)) return;
         long cooldown = Math.max(0, plugin.getConfig().getInt("npc.small-talk-cooldown-seconds")) * 1000L;
         smallTalkUntil.put(player.getUniqueId() + ":" + entry.id(), System.currentTimeMillis() + cooldown);
-        String line = dialogs.pick(player.getUniqueId(), entry, "talk", entry.smallTalk());
+        var relations = plugin.getNpcRelations();
+        var flavor = dialogs.flavorOf(entry);
+        // A friend sometimes says something it would not tell a stranger.
+        boolean friend = relations != null && relations.tier(player, npc.key()).atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.FRIEND)
+                && !flavor.friendTalk().isEmpty() && java.util.concurrent.ThreadLocalRandom.current().nextBoolean();
+        String line = friend ? dialogs.pick(player.getUniqueId(), entry, "friend-talk", flavor.friendTalk())
+                : dialogs.pick(player.getUniqueId(), entry, "talk", entry.smallTalk());
         if (line.isBlank()) return;
         voice(player, entry);
+        if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "small-talk");
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
         player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
     }
@@ -169,6 +261,8 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     /** Forgets the talk timers of a player who left. */
     public void forget(java.util.UUID player) {
         smallTalkUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
+        storyUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
+        heardStories.keySet().removeIf(k -> k.startsWith(player + ":"));
     }
 
     /** The NPC's own sound when the window opens or it talks (config: sound, sound-pitch per NPC). */
@@ -191,13 +285,22 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (player == null || !player.isOnline() || npc == null) return;
         String speech = line != null ? line : dialogs.pick(player.getUniqueId(), entry, "greeting", entry.greetings());
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
+        var relations = plugin.getNpcRelations();
+        // Coming to talk to an NPC again on a new day is the first thing that warms it up: counted before the tier is read,
+        // so the window already shows the new tier and its buttons.
+        if (line == null && relations != null) awardVisit(player, npc, plainName(npc, entry));
+        var tier = relations == null ? me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER : relations.tier(player, npc.key());
+        var flavor = dialogs.flavorOf(entry);
+        boolean storyOffered = tier.atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE)
+                && (!flavor.stories().isEmpty() || !flavor.rumors().isEmpty());
         var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
-                smallTalkReady(player, entry));
+                smallTalkReady(player, entry), dialogs.pick(player.getUniqueId(), entry, "talk-label", flavor.talkLabels()),
+                storyOffered, storyReady(player, npc));
 
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
-            if (option.kind() == Kind.SMALL_TALK && DONE.equals(option.payload())) {
+            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY) && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
                 continue;
@@ -213,7 +316,8 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (line == null) voice(player, entry);
         player.showDialog(Dialog.create(factory -> factory.empty()
                 .base(DialogBase.builder(MM.deserialize("<gold>" + name + "</gold>")).pause(false).canCloseWithEscape(true)
-                        .body(List.of(DialogBody.plainMessage(speechText(speech), 280), DialogBody.plainMessage(spacer(), 280)))
+                        .body(List.of(DialogBody.plainMessage(speechText(speech), 280), DialogBody.plainMessage(relationLine(player, npc, tier), 280),
+                                DialogBody.plainMessage(spacer(), 280)))
                         .build())
                 .type(DialogType.multiAction(buttons, null, 1))));
     }
@@ -229,6 +333,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             }
             case GAME -> confirmGame(player, npc, entry);
             case SMALL_TALK -> smallTalk(player, npc, entry);
+            case STORY -> story(player, npc, entry);
             case CLOSE -> {
             }
         }

@@ -693,6 +693,7 @@ public class NpcQuestManager implements Listener {
         ActiveQuestProgress state = state(player, quest);
         if (state == null) return;
         state.addBonusInteraction();
+        warmUp(player, quest, "polite-option");
         UUID uuid = player.getUniqueId();
         writer.execute(() -> {
             try (Connection c = plugin.getDatabase().getConnection()) {
@@ -1345,6 +1346,18 @@ public class NpcQuestManager implements Listener {
         plugin.getNpcDialogueGUI().open(player, quest, node, npc, -1);
     }
 
+    /**
+     * Doing an NPC's work warms it up to the player (2026-11-30): the quest giver gains relationship points for a finished
+     * quest and for the polite answers chosen while it runs. The daily cap and the player's character apply (NpcRelations).
+     */
+    private void warmUp(Player player, NpcQuest quest, String reason) {
+        var relations = plugin.getNpcRelations();
+        String key = resolveKey(quest.getNpcKey());
+        if (relations == null || key == null) return;
+        String name = plugin.getNpcBridge().provider().flatMap(p -> p.byKey(key)).map(dev.lovelace.lovecore.api.npc.NpcHandle::name).map(n -> net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(n)).orElse("");
+        relations.award(player, key, name, reason);
+    }
+
     private String mood(Player player) {
         String mood = "neutral";
         var bridge = new me.lovelace.lovecontracts.player.integration.LoveCoreBridge();
@@ -1454,6 +1467,7 @@ public class NpcQuestManager implements Listener {
                     if (activePlayerQuests.containsKey(uuid)) onlineState.remove(quest.getId());
                     if (completed.containsKey(uuid)) completed.get(uuid).put(quest.getId(), now);
                     registerCompletion(uuid);
+                    warmUp(player, quest, "quest");
                     var contract = new me.lovelace.lovecontracts.model.Contract(quest.getId(), quest.getDisplayName(), "", quest.getTier(),
                             me.lovelace.lovecontracts.model.ContractType.REPEATING, -1, 1, 1, 1440, false, true, quest.getRewards(), List.of());
                     plugin.getRewardProcessor().giveRewards(player, contract, reward);

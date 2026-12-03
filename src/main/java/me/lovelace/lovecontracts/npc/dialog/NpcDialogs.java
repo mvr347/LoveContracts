@@ -4,6 +4,7 @@ import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -21,8 +22,24 @@ public final class NpcDialogs {
                         List<String> hello, List<String> bye) {
     }
 
-    public record Labels(String questPrefix, String smallTalk, String smallTalkDone, String close, String gameDefault, String noGamePlugin) {
+    public record Labels(String questPrefix, String smallTalk, String smallTalkDone, String close, String gameDefault, String noGamePlugin,
+                         String story, String storyDone) {
     }
+
+    /** A story an NPC tells once the player is at least this close to it. */
+    public record Story(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier, List<String> lines) {
+    }
+
+    /**
+     * What an NPC says beyond "how are you" (2026-11-30): other wordings for the talk button, extra talk lines for
+     * friends, rumours anyone close enough may hear, and stories that open with the relationship tier.
+     */
+    public record Flavor(List<String> talkLabels, List<String> friendTalk, List<String> rumors, List<Story> stories) {
+        public static final Flavor EMPTY = new Flavor(List.of(), List.of(), List.of(), List.of());
+    }
+
+    private final Map<String, Flavor> flavors = new HashMap<>();
+    private Flavor commonFlavor = Flavor.EMPTY;
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     /** Chat lines every NPC may say when a menu is opened ("hello") and closed ("bye"); an NPC's own lists win. */
@@ -61,8 +78,19 @@ public final class NpcDialogs {
                         have.gameLabel(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
             }
             if (have != null) addExtraLines(dialogs, server, defaults, entry.id());
+            if (have != null) dialogs.flavors.put(entry.id(), mergedFlavor(server, "npcs." + entry.id() + ".",
+                    dialogs.flavors.getOrDefault(entry.id(), Flavor.EMPTY), bundled.flavors.getOrDefault(entry.id(), Flavor.EMPTY)));
         }
+        // An old npc_dialogs.yml has none of the new pools: each missing key comes from the bundled file, one by one.
+        dialogs.commonFlavor = mergedFlavor(server, "common.", dialogs.commonFlavor, bundled.commonFlavor);
         return dialogs;
+    }
+
+    private static Flavor mergedFlavor(ConfigurationSection server, String base, Flavor own, Flavor bundled) {
+        return new Flavor(has(server, base + "talk-labels") ? own.talkLabels() : bundled.talkLabels(),
+                has(server, base + "friend-talk") ? own.friendTalk() : bundled.friendTalk(),
+                has(server, base + "rumors") ? own.rumors() : bundled.rumors(),
+                has(server, base + "stories") ? own.stories() : bundled.stories());
     }
 
     /**
@@ -102,10 +130,12 @@ public final class NpcDialogs {
         ConfigurationSection b = root == null ? null : root.getConfigurationSection("buttons");
         Labels labels = new Labels(
                 text(b, "quest-prefix", "[ЗАДАНИЕ] "), text(b, "small-talk", "Как дела?"), text(b, "small-talk-done", "Вы уже поговорили"), text(b, "close", "Закрыть"),
-                text(b, "game-default", "Сыграем во что-то"), text(b, "no-game-plugin", "Игры сейчас недоступны."));
+                text(b, "game-default", "Сыграем во что-то"), text(b, "no-game-plugin", "Игры сейчас недоступны."),
+                text(b, "story", "Расскажи историю"), text(b, "story-done", "Пока больше нечего рассказать"));
         NpcDialogs dialogs = new NpcDialogs(labels);
         ConfigurationSection common = root == null ? null : root.getConfigurationSection("common");
         if (common != null) {
+            dialogs.commonFlavor = flavorOf(common);
             dialogs.commonHello = joined(common.getStringList("hello"), common.getStringList("more-hello"));
             dialogs.commonBye = joined(common.getStringList("bye"), common.getStringList("more-bye"));
         }
@@ -126,8 +156,41 @@ public final class NpcDialogs {
                     s.getString("game-label", ""), joined(s.getStringList("greetings"), s.getStringList("more-greetings")),
                     joined(s.getStringList("small-talk"), s.getStringList("more-small-talk")), s.getString("sound", "").trim(),
                     (float) s.getDouble("sound-pitch", 1.0), List.copyOf(s.getStringList("hello")), List.copyOf(s.getStringList("bye"))));
+            dialogs.flavors.put(id, flavorOf(s));
         }
         return dialogs;
+    }
+
+    /** Reads talk-labels, friend-talk, rumors and stories of an entry or of {@code common}. */
+    private static Flavor flavorOf(ConfigurationSection s) {
+        var stories = new ArrayList<Story>();
+        for (Map<?, ?> raw : s.getMapList("stories")) {
+            Object text = raw.get("text");
+            var lines = new ArrayList<String>();
+            if (text instanceof List<?> list) for (Object o : list) lines.add(String.valueOf(o));
+            else if (text != null) lines.add(String.valueOf(text));
+            if (lines.isEmpty()) continue;
+            var tier = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE;
+            try {
+                tier = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.valueOf(String.valueOf(raw.get("tier")).trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException keepDefault) {
+                // a missing or misspelt tier means "acquaintance"
+            }
+            stories.add(new Story(tier, List.copyOf(lines)));
+        }
+        return new Flavor(List.copyOf(s.getStringList("talk-labels")), List.copyOf(s.getStringList("friend-talk")),
+                List.copyOf(s.getStringList("rumors")), List.copyOf(stories));
+    }
+
+    /** The talk-button wordings, friend talk, rumours and stories of an NPC; the common pools fill what it has none of. */
+    public Flavor flavorOf(Entry entry) {
+        Flavor own = flavors.getOrDefault(entry.id(), Flavor.EMPTY);
+        var friendTalk = new ArrayList<>(own.friendTalk());
+        friendTalk.addAll(commonFlavor.friendTalk());
+        var rumors = new ArrayList<>(own.rumors());
+        rumors.addAll(commonFlavor.rumors());
+        return new Flavor(own.talkLabels().isEmpty() ? commonFlavor.talkLabels() : own.talkLabels(),
+                List.copyOf(friendTalk), List.copyOf(rumors), own.stories());
     }
 
     private static String text(ConfigurationSection s, String key, String fallback) {

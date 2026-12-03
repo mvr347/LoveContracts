@@ -123,4 +123,47 @@ class NpcDialogsTest {
         assertTrue(hunter.smallTalk().size() > 1, "small talk extras still added");
         assertTrue(dialogs.helloOf(contractor).size() > 1, "common extras added");
     }
+
+    @Test
+    void bundledFlavorHasLabelsRumorsAndStoriesForEveryTier() {
+        var dialogs = bundled();
+        var entry = dialogs.entries().stream().filter(e -> e.id().equals("contractor")).findFirst().orElseThrow();
+        var flavor = dialogs.flavorOf(entry);
+        assertTrue(flavor.talkLabels().size() >= 6, "several wordings of the talk button");
+        assertTrue(flavor.rumors().size() >= 10);
+        assertTrue(flavor.friendTalk().size() >= 8);
+        var tiers = new HashSet<>();
+        for (var story : flavor.stories()) tiers.add(story.tier());
+        assertEquals(3, tiers.size(), "a story for acquaintances, friends and close friends");
+    }
+
+    @Test
+    void anOldServerFileGetsTheNewPoolsFromTheBundledOneKeyByKey() {
+        var in = getClass().getClassLoader().getResourceAsStream("npc_dialogs.yml");
+        var defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        var old = new YamlConfiguration();
+        old.set("npcs.hunter.key", "@actor:hunter");
+        old.set("npcs.hunter.greetings", List.of("Охота"));
+        old.set("npcs.hunter.small-talk", List.of("Следы"));
+        old.set("npcs.hunter.rumors", List.of("Только мой слух")); // the server's own rumours stay
+        var dialogs = NpcDialogs.loadMerged(old, defaults);
+        var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
+        var flavor = dialogs.flavorOf(hunter);
+        assertEquals(3, flavor.stories().size(), "stories come from the bundled file");
+        assertTrue(flavor.rumors().contains("Только мой слух"));
+        assertTrue(flavor.talkLabels().size() >= 6, "the common wordings come from the bundled file");
+    }
+
+    @Test
+    void storyButtonShowsOnlyWhenOfferedAndRestsWhenNothingIsNew() {
+        var dialogs = bundled();
+        var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
+        var plain = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), true, true, "Что нового?", false, false);
+        assertTrue(plain.stream().noneMatch(o -> o.kind() == Kind.STORY));
+        assertTrue(plain.stream().anyMatch(o -> o.kind() == Kind.SMALL_TALK && o.label().equals("Что нового?")));
+        var offered = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), true, true, "", true, true);
+        assertTrue(offered.stream().anyMatch(o -> o.kind() == Kind.STORY && !"done".equals(o.payload())));
+        var resting = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), true, true, "", true, false);
+        assertTrue(resting.stream().anyMatch(o -> o.kind() == Kind.STORY && "done".equals(o.payload())));
+    }
 }
