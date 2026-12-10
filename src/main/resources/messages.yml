@@ -216,6 +216,13 @@ gui:
   quest-goal: "<gray>Цель: <white>{goal}"
   quest-time-left: "<gray>Осталось: <white>{time}"
   quest-reward-base: "<gray>Награда: <white>{base}"
+  # 2026-12-10: особые награды квестов (рецепт, гем, предмет, бестиарий) помимо монет
+  prize-recipe: "<gray>Рецепт: <white>{name}"
+  prize-gem: "<gray>Гем: <white>{name} x{amount}"
+  prize-item: "<gray>Предмет: <white>{name} x{amount}"
+  prize-bestiary: "<gray>Полевой Бестиарий"
+  prize-recipe-learned: "<green>Вы изучили рецепт: <white>{name}"
+  prize-received: "<green>Получено: <white>{name}"
   quest-reward-variable: "<gray>Награда: <white>{base} <dark_gray>(до <white>{max}<dark_gray>)"
   chain-state-active: "<yellow>В процессе"
   chain-state-cooldown: "<yellow>Перерыв"

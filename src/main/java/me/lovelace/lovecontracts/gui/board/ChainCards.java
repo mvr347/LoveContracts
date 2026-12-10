@@ -108,13 +108,16 @@ final class ChainCards {
         long baseReward = Math.round(quest.getRewards().stream().mapToDouble(Reward::getAmount).sum());
         double maxMult = plugin.getConfig().getDouble("economy.reward-tiers.max-multiplier", 1.5);
         long maxReward = quest.getRewardTiers().maxReward(baseReward, maxMult);
+        List<String> prizeLines = manager.prizes().labels(quest.getRewards());
         if (maxReward > baseReward) {
             lines.add(text("gui.quest-reward-variable", Map.of(
                     "base", CoinFormat.format(baseReward),
                     "max", CoinFormat.format(maxReward))));
-        } else {
+        } else if (baseReward > 0 || prizeLines.isEmpty()) {
             lines.add(text("gui.quest-reward-base", Map.of("base", CoinFormat.format(baseReward))));
         }
+        // Non-money prizes (recipe, gem, bestiary...) are listed one per line under the coins.
+        lines.addAll(prizeLines);
 
         String name = quest.getDisplayName();
         String base64;

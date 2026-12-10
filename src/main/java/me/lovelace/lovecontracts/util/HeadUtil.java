@@ -56,7 +56,7 @@ public class HeadUtil {
         if (meta != null) {
             if (base64Texture != null && !base64Texture.trim().isEmpty()) {
                 try {
-                    String clean = base64Texture.trim().replaceAll("\\s+", "");
+                    String clean = HeadTextureValue.toBase64(base64Texture);
                     PlayerProfile profile = Bukkit.createProfile(
                             UUID.nameUUIDFromBytes(clean.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                             "TextureHead"

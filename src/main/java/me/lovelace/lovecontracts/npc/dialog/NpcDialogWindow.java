@@ -365,6 +365,11 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             playGame(player, npc, entry); // says that games are unavailable
             return;
         }
+        // A paid game is confirmed by LoveActivities' own bet window, so a second confirm here would be a duplicate.
+        if (!GameLaunch.needsDrawnConfirm(entry.gameBet())) {
+            playGame(player, npc, entry);
+            return;
+        }
         String label = entry.gameLabel().isBlank() ? dialogs.labels().gameDefault() : entry.gameLabel();
         var lines = new ArrayList<String>();
         lines.add("<dark_gray>Игра с NPC");
@@ -388,7 +393,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (key == null || !PLAIN_KEY.matcher(key).matches()) return;
         player.setMetadata("npc_play_until", new FixedMetadataValue(plugin, System.currentTimeMillis() + 5_000L));
         try {
-            player.performCommand("активности npc " + key + " " + entry.game().toLowerCase(java.util.Locale.ROOT));
+            player.performCommand(GameLaunch.command(key, entry.game(), entry.gameBet()));
         } finally {
             player.removeMetadata("npc_play_until", plugin);
         }

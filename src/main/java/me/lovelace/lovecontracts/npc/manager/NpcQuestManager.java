@@ -30,6 +30,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
+import me.lovelace.lovecontracts.npc.reward.PrizeDelivery;
+import me.lovelace.lovecontracts.npc.reward.PrizeParser;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -98,7 +100,13 @@ public class NpcQuestManager implements Listener {
     public NpcQuestManager(LoveContracts plugin, NpcQuestDatabase db) {
         this.plugin = plugin;
         this.chainStore = new me.lovelace.lovecontracts.npc.builder.ChainStore(plugin.getDataFolder());
+        this.prizeDelivery = new PrizeDelivery(plugin);
     }
+
+    private final PrizeDelivery prizeDelivery;
+
+    /** Delivery of the non-money prizes; the quest board uses it to list them on a card. */
+    public PrizeDelivery prizes() { return prizeDelivery; }
 
     public me.lovelace.lovecontracts.npc.builder.ChainStore chainStore() { return chainStore; }
 
@@ -482,7 +490,10 @@ public class NpcQuestManager implements Listener {
         return new NpcDialogueNode("visit", lines, options);
     }
 
-    /** NPC quest rewards are physical LoveCore currency only — see {@link me.lovelace.lovecontracts.model.Reward}. */
+    /**
+     * NPC quest rewards: money is physical LoveCore currency (see {@link me.lovelace.lovecontracts.model.Reward}); since
+     * 2026-12-10 a quest may also carry prizes (recipe, commands, gems, items, bestiary), parsed by {@link PrizeParser}.
+     */
     private List<me.lovelace.lovecontracts.model.Reward> parseRewards(ConfigurationSection sec) {
         List<me.lovelace.lovecontracts.model.Reward> rewards = new ArrayList<>();
         if (sec == null) return rewards;
@@ -491,6 +502,8 @@ public class NpcQuestManager implements Listener {
                     me.lovelace.lovecontracts.util.EconomyConfig.read(plugin, sec, "money",
                             me.lovelace.lovecontracts.util.EconomyConfig.REWARD_SCALE)).capped(plugin.getConfig().getLong("economy.contracts-v2.max-reward", 240)));
         }
+        rewards.addAll(PrizeParser.parse(sec, problem ->
+                plugin.getLogger().warning("Quest rewards (" + sec.getCurrentPath() + "): " + problem)));
         return rewards;
     }
 
@@ -1542,6 +1555,8 @@ public class NpcQuestManager implements Listener {
                     var contract = new me.lovelace.lovecontracts.model.Contract(quest.getId(), quest.getDisplayName(), "", quest.getTier(),
                             me.lovelace.lovecontracts.model.ContractType.REPEATING, -1, 1, 1, 1440, false, true, quest.getRewards(), List.of());
                     plugin.getRewardProcessor().giveRewards(player, contract, reward);
+                    // Non-money prizes (recipe, commands, gems, items, bestiary); never part of the income budget.
+                    prizeDelivery.deliver(player, quest.getRewards());
                     if (player.isOnline()) {
                         String bonusNote = calc.breakdown().isEmpty() ? ""
                                 : " <gray>(" + String.join(", ", calc.breakdown()) + ")</gray>";

@@ -381,7 +381,23 @@ public final class LoveContracts extends JavaPlugin {
         if (!headsFile.exists()) {
             saveResource("heads.yml", false);
         }
+        migrateHeadsFile(headsFile);
         headsConfig = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(headsFile);
+    }
+
+    /** 2026-12-10: swaps the dead "next page" texture in an existing server heads.yml (a copy is kept as heads.yml.bak). */
+    private void migrateHeadsFile(java.io.File headsFile) {
+        try {
+            String text = java.nio.file.Files.readString(headsFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            String fixed = me.lovelace.lovecontracts.util.HeadTextureValue.migrateDeadNext(text);
+            if (fixed.equals(text)) return;
+            java.nio.file.Files.writeString(new java.io.File(getDataFolder(), "heads.yml.bak").toPath(), text,
+                    java.nio.charset.StandardCharsets.UTF_8);
+            java.nio.file.Files.writeString(headsFile.toPath(), fixed, java.nio.charset.StandardCharsets.UTF_8);
+            getLogger().info("heads.yml: replaced the dead next-page texture (backup: heads.yml.bak)");
+        } catch (java.io.IOException e) {
+            getLogger().warning("heads.yml migration skipped: " + e.getMessage());
+        }
     }
 
     public org.bukkit.configuration.file.FileConfiguration getHeadsConfig() {
