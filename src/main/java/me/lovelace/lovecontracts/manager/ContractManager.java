@@ -400,7 +400,8 @@ public class ContractManager {
     public void completeContract(Player player, Contract contract) {
         if (player == null || contract == null) return;
         long reward = plugin.getConfig().getBoolean("rewards.money.enabled", true) ? Math.round(contract.getRewards().stream().mapToDouble(r -> r.getAmount()).sum()) : 0;
-        long incomeLimit = plugin.getConfig().getLong("economy.contracts-v2.rolling-income-limit", 1800);
+        // limit <= 0 = no limit in ContractIncome.reserve; /lea bypass lifts the rolling income budget.
+        long incomeLimit = me.lovelace.lovecontracts.util.ContractIncome.limitFor(dev.lovelace.lovecore.api.LoveCore.bypassing(player), plugin.getConfig().getLong("economy.contracts-v2.rolling-income-limit", 1800));
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             boolean success = false;

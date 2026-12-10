@@ -9,6 +9,11 @@ public final class ContractIncome {
     public static final long WINDOW = 86_400_000L;
     private ContractIncome() {}
 
+    /** The budget handed to {@link #reserve}: 0 ("no limit", nothing recorded) while the admin bypass is on. */
+    public static long limitFor(boolean bypass, long configured) {
+        return bypass ? 0L : configured;
+    }
+
     public static void initialize(Connection connection) throws SQLException {
         try (var s = connection.createStatement()) {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS contract_income (player TEXT NOT NULL, earned_at INTEGER NOT NULL, amount INTEGER NOT NULL)");

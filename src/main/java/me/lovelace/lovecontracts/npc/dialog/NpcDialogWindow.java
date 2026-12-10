@@ -204,6 +204,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     }
 
     private boolean storyReady(Player player, NpcHandle npc) {
+        if (dev.lovelace.lovecore.api.LoveCore.bypassing(player)) return true;
         Long until = storyUntil.get(player.getUniqueId() + ":" + npc.key());
         return until == null || until <= System.currentTimeMillis();
     }
@@ -248,6 +249,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     private final java.util.Map<String, Long> smallTalkUntil = new java.util.concurrent.ConcurrentHashMap<>();
 
     private boolean smallTalkReady(Player player, NpcDialogs.Entry entry) {
+        if (dev.lovelace.lovecore.api.LoveCore.bypassing(player)) return true;
         Long until = smallTalkUntil.get(player.getUniqueId() + ":" + entry.id());
         return until == null || until <= System.currentTimeMillis();
     }

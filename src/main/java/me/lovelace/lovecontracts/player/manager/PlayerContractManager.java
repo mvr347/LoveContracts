@@ -109,7 +109,8 @@ public class PlayerContractManager {
             return future;
         }
 
-        int maxOpen = cfg().getInt("max-open-per-creator", 3);
+        // /lea bypass lifts the contract-count limits (escrow is real money and stays).
+        int maxOpen = dev.lovelace.lovecore.api.LoveCore.bypassing(creator) ? Integer.MAX_VALUE : cfg().getInt("max-open-per-creator", 3);
         UUID creatorId = creator.getUniqueId();
         String creatorName = creator.getName();
 
@@ -211,7 +212,7 @@ public class PlayerContractManager {
         }
 
         boolean allowSelf = cfg().getBoolean("allow-self-accept", false);
-        int maxAccepted = cfg().getInt("max-accepted-per-executor", 3);
+        int maxAccepted = dev.lovelace.lovecore.api.LoveCore.bypassing(executor) ? Integer.MAX_VALUE : cfg().getInt("max-accepted-per-executor", 3);
 
         runAsync(() -> {
             try {
