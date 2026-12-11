@@ -5,8 +5,12 @@
 # Это исключение из правила «поручения выдаёт только контрактщик»: личная цепочка - награда за дружбу с конкретным NPC.
 # Формат тот же, что в npc_stories.yml; npc-key - только @actor:<имя из npc-actors в config.yml>. Цепочка одноразовая.
 # Пока идёт другое поручение, кнопка серая («сначала завершите текущее поручение»): ограничение quests.max-active действует.
+# 2026-12-10: награды личных цепочек могут быть не только монетами: unlock-recipe (рецепт LoveBrew), gems (базовые гемы
+# LoveClaims: domain, demos, ceres, vita), items, commands (консольные, %player%), bestiary: true (Полевой Бестиарий).
+# Гемы и рецепты выданы ТОЛЬКО одноразовым личным цепочкам: повторяемые поручения дали бы их фермой. data-version поднят до 2,
+# чтобы серверы получили новые цепочки (старый файл сохраняется копией, см. LoveContracts#syncDataFile).
 # ============================================================
-data-version: 1
+data-version: 2
 
 npc_quests:
   personal_hunter_wolf:
@@ -62,6 +66,8 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 260
+      gems:
+        vita: 1
 
   personal_innkeeper_cask:
     enabled: true
@@ -116,6 +122,8 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      gems:
+        ceres: 1
 
   personal_craftsman_anvil:
     enabled: true
@@ -176,6 +184,8 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 300
+      gems:
+        domain: 1
 
   personal_herald_letter:
     enabled: true
@@ -233,6 +243,8 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 200
+      gems:
+        demos: 1
 
   personal_banker_ledger:
     enabled: true
@@ -294,3 +306,188 @@ npc_quests:
     rewards:
       money: 280
 
+  # Особый квест трактирщика (2026-12-10): рецепт эликсира подъёма. Раньше его продавал сам трактирщик; теперь его учат
+  # за дружбу. Рецепт открывается наградой unlock-recipe (LoveBrew), монеты небольшие: главное здесь рецепт.
+  personal_innkeeper_revive:
+    enabled: true
+    npc-key: "@actor:innkeeper"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Секрет подъёма</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Трактирщик знает, как поставить на ноги даже упавшего, и готов научить, если принести ему всё нужное для пробной варки."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Трактирщик:</yellow> Видел я, как людей выносили из боя на плечах. Есть у меня один настой, что ставит таких на ноги."
+          - "<yellow>Трактирщик:</yellow> Рецепт я никому не давал, но тебе доверюсь. Принеси то, что нужно для пробной варки."
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: DELIVER_ITEM
+        material: GOLDEN_APPLE
+        count: 1
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику золотое яблоко"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Золотое яблоко, как надо. Оно держит силу настоя. Теперь соты, и побольше."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 2
+        type: DELIVER_ITEM
+        material: HONEYCOMB
+        count: 4
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику 4 медовых сота"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Мёд сделает настой густым, чтобы не расплескался в драке. Остался светящийся камень, пыль с него."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 3
+        type: DELIVER_ITEM
+        material: GLOWSTONE_DUST
+        count: 4
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику 4 светящиеся пыли"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Всё есть. Слушай и запоминай: яблоко, соты, пыль, и варить долго, не торопясь. Рецепт теперь твой."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+    rewards:
+      money: 120
+      unlock-recipe: revive_elixir
+
+  # Особый квест трактирщика (2026-12-10): рецепт зелья адаптации. Оно переехало из LoveAdaptation в LoveBrew;
+  # рецепт зелья II игрок получает сам, сварив идеальное зелье I, поэтому здесь только первое.
+  personal_innkeeper_adaptation:
+    enabled: true
+    npc-key: "@actor:innkeeper"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Настой приспособленца</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Трактирщик слышал от путников про настой, после которого тело привыкает к любому месту, и просит достать нужные для него вещи."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Трактирщик:</yellow> Путники рассказывают про настой, после которого и в воде, и в глубине, и в холоде чувствуешь себя как дома."
+          - "<yellow>Трактирщик:</yellow> Я набросал рецепт по их рассказам. Достань мне светящиеся ягоды и аметист, остальное я знаю."
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: DELIVER_ITEM
+        material: GLOW_BERRIES
+        count: 6
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику 6 светящихся ягод"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Свежие, ещё светятся. Теперь аметист: он делает настой ровным."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 2
+        type: DELIVER_ITEM
+        material: AMETHYST_SHARD
+        count: 4
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику 4 осколка аметиста"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Чистый. Остаётся морская капуста, она берёт на себя вкус."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 3
+        type: DELIVER_ITEM
+        material: KELP
+        count: 8
+        target-npc-key: "@actor:innkeeper"
+        target-npc-name: "Трактирщик"
+        description: "Передайте трактирщику 8 морской капусты"
+        dialogue:
+          text:
+            - "<yellow>Трактирщик:</yellow> Вот и всё. Ягоды, аметист, капуста. Запиши: чем ровнее варишь, тем дольше держит. Рецепт твой."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+    rewards:
+      money: 140
+      unlock-recipe: adaptation_elixir
+
+  # Особый квест охотника (2026-12-10): Полевой Бестиарий (LoveAdaptation). Книга выдаётся один раз наградой bestiary;
+  # потерянную админ выдаёт командой /loveadaptationadmin givebestiary.
+  personal_hunter_bestiary:
+    enabled: true
+    npc-key: "@actor:hunter"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Полевой журнал охотника</light_purple>"
+    tier: MEDIUM
+    time-limit-minutes: 0
+    summary: "Охотник готов отдать свой полевой журнал тому, кто докажет, что умеет изучать зверя, а не только бить его."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Охотник:</yellow> Хороший охотник сначала смотрит, потом бьёт. Я веду журнал: кто как ходит, чего боится."
+          - "<yellow>Охотник:</yellow> Покажи, что умеешь выслеживать ночных тварей, и я отдам тебе такой же."
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: KILL_ENTITY
+        entity-type: ZOMBIE
+        count: 15
+        description: "Изучите повадки мертвецов: победите 15 зомби"
+      - step: 2
+        type: KILL_ENTITY
+        entity-type: SKELETON
+        count: 10
+        description: "Победите 10 скелетов"
+      - step: 3
+        type: VISIT_NPC
+        target-npc-key: "@actor:hunter"
+        target-npc-name: "Охотник"
+        description: "Вернитесь к охотнику с наблюдениями"
+        dialogue:
+          text:
+            - "<yellow>Охотник:</yellow> Руки у тебя верные, а глаз внимательный. Держи журнал: записывай в него всё, что увидишь."
+          options:
+            - {text: "Рассказать", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+    rewards:
+      money: 160
+      bestiary: true

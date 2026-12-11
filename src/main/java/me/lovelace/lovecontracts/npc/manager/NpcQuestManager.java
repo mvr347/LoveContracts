@@ -30,6 +30,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
+import me.lovelace.lovecontracts.npc.reward.PrizeDelivery;
+import me.lovelace.lovecontracts.npc.reward.PrizeParser;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -98,7 +100,13 @@ public class NpcQuestManager implements Listener {
     public NpcQuestManager(LoveContracts plugin, NpcQuestDatabase db) {
         this.plugin = plugin;
         this.chainStore = new me.lovelace.lovecontracts.npc.builder.ChainStore(plugin.getDataFolder());
+        this.prizeDelivery = new PrizeDelivery(plugin);
     }
+
+    private final PrizeDelivery prizeDelivery;
+
+    /** Delivery of the non-money prizes; the quest board uses it to list them on a card. */
+    public PrizeDelivery prizes() { return prizeDelivery; }
 
     public me.lovelace.lovecontracts.npc.builder.ChainStore chainStore() { return chainStore; }
 
@@ -482,7 +490,10 @@ public class NpcQuestManager implements Listener {
         return new NpcDialogueNode("visit", lines, options);
     }
 
-    /** NPC quest rewards are physical LoveCore currency only — see {@link me.lovelace.lovecontracts.model.Reward}. */
+    /**
+     * NPC quest rewards: money is physical LoveCore currency (see {@link me.lovelace.lovecontracts.model.Reward}); since
+     * 2026-12-10 a quest may also carry prizes (recipe, commands, gems, items, bestiary), parsed by {@link PrizeParser}.
+     */
     private List<me.lovelace.lovecontracts.model.Reward> parseRewards(ConfigurationSection sec) {
         List<me.lovelace.lovecontracts.model.Reward> rewards = new ArrayList<>();
         if (sec == null) return rewards;
@@ -491,6 +502,8 @@ public class NpcQuestManager implements Listener {
                     me.lovelace.lovecontracts.util.EconomyConfig.read(plugin, sec, "money",
                             me.lovelace.lovecontracts.util.EconomyConfig.REWARD_SCALE)).capped(plugin.getConfig().getLong("economy.contracts-v2.max-reward", 240)));
         }
+        rewards.addAll(PrizeParser.parse(sec, problem ->
+                plugin.getLogger().warning("Quest rewards (" + sec.getCurrentPath() + "): " + problem)));
         return rewards;
     }
 
@@ -663,7 +676,9 @@ public class NpcQuestManager implements Listener {
             tell(player, "<yellow>Этот человек пока недостаточно вам доверяет для такого дела.</yellow>");
             return;
         }
-        if (activePlayerQuests.getOrDefault(player.getUniqueId(), Map.of()).size() + pending.stream().filter(k -> k.startsWith(player.getUniqueId() + ":")).count() >= maxActive()) {
+        // /lea bypass lifts the active-chain limit; the main thread asks here, before any async work.
+        boolean bypass = dev.lovelace.lovecore.api.LoveCore.bypassing(player);
+        if (!bypass && activePlayerQuests.getOrDefault(player.getUniqueId(), Map.of()).size() + pending.stream().filter(k -> k.startsWith(player.getUniqueId() + ":")).count() >= maxActive()) {
             player.sendMessage(mm.deserialize(maxActive() == 1 ? "<yellow>Сначала завершите текущее поручение.</yellow>"
                     : "<yellow>Сначала завершите одно из активных поручений.</yellow>")); return;
         }
@@ -682,7 +697,8 @@ public class NpcQuestManager implements Listener {
         boolean economyUp = dev.lovelace.lovecore.api.LoveCore.service(dev.lovelace.lovecore.api.economy.LoveEconomy.class).isPresent();
         long advanceWanted = economyUp
                 ? me.lovelace.lovecontracts.npc.reward.QuestSettlement.advance(baseReward(quest), advancePercent(quest)) : 0;
-        long incomeLimit = plugin.getConfig().getLong("economy.contracts-v2.rolling-income-limit", 1800);
+        // limit <= 0 means "no limit" in ContractIncome.reserve; bypass payouts are not counted against the rolling window either.
+        long incomeLimit = me.lovelace.lovecontracts.util.ContractIncome.limitFor(bypass, plugin.getConfig().getLong("economy.contracts-v2.rolling-income-limit", 1800));
         int friendlyBonus = "friendly".equals(mood(player)) ? 1 : 0;
         int totalInitialBonus = Math.max(0, initialBonusInteractions) + friendlyBonus;
         long now = System.currentTimeMillis();
@@ -980,7 +996,7 @@ public class NpcQuestManager implements Listener {
                                               me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier) {
         List<PersonalOffer> out = new ArrayList<>();
         if (personal.isEmpty() || npc == null || !completed.containsKey(player.getUniqueId())) return out;
-        boolean full = activeCount(player) >= maxActive();
+        boolean full = activeCount(player) >= maxActive() && !dev.lovelace.lovecore.api.LoveCore.bypassing(player);
         for (NpcQuest quest : questMap.values()) {
             var need = personal.get(quest.getId());
             if (need == null || !tier.atLeast(need) || !matches(quest.getNpcKey(), npc.key()) || !available(player, quest)) continue;
@@ -1504,7 +1520,7 @@ public class NpcQuestManager implements Listener {
         // the advance was already paid when the quest was taken: only the rest is paid at the end
         long reward = finish ? me.lovelace.lovecontracts.npc.reward.QuestSettlement.payout(calc.finalReward(), state.getAdvancePaid())
                 : calc.finalReward();
-        long limit = plugin.getConfig().getLong("economy.contracts-v2.rolling-income-limit", 1800);
+        long limit = me.lovelace.lovecontracts.util.ContractIncome.limitFor(dev.lovelace.lovecore.api.LoveCore.bypassing(player), plugin.getConfig().getLong("economy.contracts-v2.rolling-income-limit", 1800));
         writer.execute(() -> {
             boolean success = false, budget = true;
             try (Connection c = plugin.getDatabase().getConnection()) {
@@ -1539,6 +1555,8 @@ public class NpcQuestManager implements Listener {
                     var contract = new me.lovelace.lovecontracts.model.Contract(quest.getId(), quest.getDisplayName(), "", quest.getTier(),
                             me.lovelace.lovecontracts.model.ContractType.REPEATING, -1, 1, 1, 1440, false, true, quest.getRewards(), List.of());
                     plugin.getRewardProcessor().giveRewards(player, contract, reward);
+                    // Non-money prizes (recipe, commands, gems, items, bestiary); never part of the income budget.
+                    prizeDelivery.deliver(player, quest.getRewards());
                     if (player.isOnline()) {
                         String bonusNote = calc.breakdown().isEmpty() ? ""
                                 : " <gray>(" + String.join(", ", calc.breakdown()) + ")</gray>";

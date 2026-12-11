@@ -17,7 +17,7 @@ public final class NpcDialogs {
     /** What the NPC's main button does. */
     public enum Main { BOARD, FUNCTION, NONE }
 
-    public record Entry(String id, String key, Main main, String mainLabel, String game, String gameLabel,
+    public record Entry(String id, String key, Main main, String mainLabel, String game, String gameLabel, long gameBet,
                         List<String> greetings, List<String> smallTalk, String sound, float pitch,
                         List<String> hello, List<String> bye) {
     }
@@ -71,11 +71,11 @@ public final class NpcDialogs {
             if (have == null) dialogs.entries.put(entry.id(), entry);
             else if (BROKEN_INNKEEPER_KEY.equals(have.key()) && !BROKEN_INNKEEPER_KEY.equals(entry.key())) {
                 dialogs.entries.put(entry.id(), new Entry(have.id(), entry.key(), have.main(), have.mainLabel(), have.game(),
-                        have.gameLabel(), have.greetings(), have.smallTalk(), have.sound().isEmpty() ? entry.sound() : have.sound(),
+                        have.gameLabel(), have.gameBet(), have.greetings(), have.smallTalk(), have.sound().isEmpty() ? entry.sound() : have.sound(),
                         have.sound().isEmpty() ? entry.pitch() : have.pitch(), have.hello(), have.bye()));
             } else if (have.sound().isEmpty() && !entry.sound().isEmpty()) {
                 dialogs.entries.put(entry.id(), new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(),
-                        have.gameLabel(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
+                        have.gameLabel(), have.gameBet(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
             }
             if (have != null) addExtraLines(dialogs, server, defaults, entry.id());
             if (have != null) dialogs.flavors.put(entry.id(), mergedFlavor(server, "npcs." + entry.id() + ".",
@@ -107,7 +107,7 @@ public final class NpcDialogs {
         List<String> talk = has(server, base + "more-small-talk") ? have.smallTalk()
                 : joined(have.smallTalk(), extras(defaults, base + "more-small-talk"));
         if (greetings.equals(have.greetings()) && talk.equals(have.smallTalk())) return;
-        dialogs.entries.put(id, new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(), have.gameLabel(),
+        dialogs.entries.put(id, new Entry(have.id(), have.key(), have.main(), have.mainLabel(), have.game(), have.gameLabel(), have.gameBet(),
                 greetings, talk, have.sound(), have.pitch(), have.hello(), have.bye()));
     }
 
@@ -153,7 +153,7 @@ public final class NpcDialogs {
             String game = s.getString("game", "");
             dialogs.entries.put(id, new Entry(id, s.getString("key").trim(), main,
                     s.getString("main-label", ""), game == null ? "" : game.trim().toUpperCase(Locale.ROOT),
-                    s.getString("game-label", ""), joined(s.getStringList("greetings"), s.getStringList("more-greetings")),
+                    s.getString("game-label", ""), Math.max(0L, s.getLong("game-bet", 0L)), joined(s.getStringList("greetings"), s.getStringList("more-greetings")),
                     joined(s.getStringList("small-talk"), s.getStringList("more-small-talk")), s.getString("sound", "").trim(),
                     (float) s.getDouble("sound-pitch", 1.0), List.copyOf(s.getStringList("hello")), List.copyOf(s.getStringList("bye"))));
             dialogs.flavors.put(id, flavorOf(s));

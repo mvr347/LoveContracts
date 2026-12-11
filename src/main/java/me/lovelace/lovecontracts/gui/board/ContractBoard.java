@@ -228,6 +228,7 @@ public final class ContractBoard implements Listener {
         lines.add("");
         lines.add(messages.text("gui.section-reward"));
         lines.addAll(ContractLore.coinRows(ContractLore.rewardLines(quest.getRewards())));
+        for (String prize : plugin.getNpcQuestManager().prizes().labels(quest.getRewards())) lines.add("  " + prize);
         lines.addAll(LoreBlocks.clicks(style(), Hint.of(Click.LEFT, messages.text("gui.action-confirm"))));
         confirm(player, messages.text("gui.confirm-yes-chain"), lines, onConfirm, onCancel);
     }

@@ -40,4 +40,15 @@ class ContractIncomeTest {
             assertTrue(ContractIncome.reserve(c, player, 0, 1800, 0));
         }
     }
+    @Test void bypassLimitSkipsBudgetAndLeavesNoTrace() throws Exception {
+        assertEquals(0L, ContractIncome.limitFor(true, 1800));
+        assertEquals(1800L, ContractIncome.limitFor(false, 1800));
+        try (var c = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            ContractIncome.initialize(c);
+            UUID player = UUID.randomUUID();
+            assertTrue(ContractIncome.reserve(c, player, 5000, ContractIncome.limitFor(true, 1800), 0));
+            // the bypassed payout is not counted: the ordinary budget is still untouched afterwards
+            assertTrue(ContractIncome.reserve(c, player, 1800, ContractIncome.limitFor(false, 1800), 1));
+        }
+    }
 }

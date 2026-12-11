@@ -55,20 +55,20 @@ public final class HeadTextures {
 
     /** Сложность «Сложная». */
     public static final String DIFFICULTY_HARD =
-            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYmRhOTExNDM3YjRlY2ZhYTNjMTg5NDE2MjIxN2MwMWI6OGE1NWM4OWJiMmY0ZDQ5MjczNDVjZTVjNzk0In19fQ==";
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYmRhOTExNDM3YjRlY2ZhYTNjMTg5NDE2MjIxN2MwMWI2OGE1NWM4OWJiMmY0ZDQ5MjczNDVjZTVjNzk0In19fQ==";
 
     /** Кнопка «Создать контракт» — совпадает со значением {@code Gui-Buttons.create} в heads.yml. */
     public static final String CREATE =
             "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvM2VkZDIwYmU5MzUyMDk0OWU2Y2U3ODlkYzRmNDNlZmFlYjI4YzcxN2VlNmJmY2JiZTAyNzgwMTQyZjcxNiJ9fX0=";
 
     /**
-     * Второй, байт-в-байт отличный (на один символ) fallback-литерал для кнопки «Создать»,
+     * Бывший второй fallback-литерал (отличался на один символ и давал 404 на textures.minecraft.net; 2026-12-10 приведён к CREATE) для кнопки «Создать»,
      * который ранее жил только в {@code ContractGUI}. Сохранён как есть, а не объединён с
      * {@link #CREATE}, чтобы централизация не меняла тихо рантайм-поведение — расхождение было
      * в коде до этого рефакторинга и не в его рамках.
      */
     public static final String CREATE_LEGACY_FALLBACK =
-            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvM3VkZDIwYmU5MzUyMDk0OWU2Y2U3ODlkYzRmNDNlZmFlYjI4YzcxN2VlNmJmY2JiZTAyNzgwMTQyZjcxNiJ9fX0=";
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvM2VkZDIwYmU5MzUyMDk0OWU2Y2U3ODlkYzRmNDNlZmFlYjI4YzcxN2VlNmJmY2JiZTAyNzgwMTQyZjcxNiJ9fX0=";
 
     /** Стрелка «назад» / «предыдущая страница». */
     public static final String PAGINATION_PREVIOUS =
@@ -76,7 +76,7 @@ public final class HeadTextures {
 
     /** Стрелка «следующая страница». */
     public static final String PAGINATION_NEXT =
-            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTEyODVjZDRlZDRlYWIwOGVjN2QyN2IxYTA4M2FiMjVjOTMwZDg0MGIwNDM2MDhhZTc5MzFkOTc2Njg1NmQ3ZSJ9fX0=";
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOGFhMTg3ZmVkZTg4ZGUwMDJjYmQ5MzA1NzVlYjdiYTQ4ZDNiMWEwNmQ5NjFiZGM1MzU4MDA3NTBhZjc2NDkyNiJ9fX0=";
 
     /** Кнопка подтверждения («Принять контракт»). */
     public static final String CONFIRM =
