@@ -39,6 +39,8 @@ public final class NpcDialogs {
     }
 
     private final Map<String, Flavor> flavors = new HashMap<>();
+    /** Entry id to the closest-tier gate of its game; absent = anyone may play. */
+    private final Map<String, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier> gameTiers = new HashMap<>();
     private Flavor commonFlavor = Flavor.EMPTY;
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
@@ -78,6 +80,10 @@ public final class NpcDialogs {
                         have.gameLabel(), have.gameBet(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
             }
             if (have != null) addExtraLines(dialogs, server, defaults, entry.id());
+            // An old file has no game-tier: the bundled gate applies until the owner writes their own (even an empty one).
+            if (have != null && !has(server, "npcs." + entry.id() + ".game-tier") && bundled.gameTiers.containsKey(entry.id())) {
+                dialogs.gameTiers.put(entry.id(), bundled.gameTiers.get(entry.id()));
+            }
             if (have != null) dialogs.flavors.put(entry.id(), mergedFlavor(server, "npcs." + entry.id() + ".",
                     dialogs.flavors.getOrDefault(entry.id(), Flavor.EMPTY), bundled.flavors.getOrDefault(entry.id(), Flavor.EMPTY)));
         }
@@ -157,6 +163,15 @@ public final class NpcDialogs {
                     joined(s.getStringList("small-talk"), s.getStringList("more-small-talk")), s.getString("sound", "").trim(),
                     (float) s.getDouble("sound-pitch", 1.0), List.copyOf(s.getStringList("hello")), List.copyOf(s.getStringList("bye"))));
             dialogs.flavors.put(id, flavorOf(s));
+            // game-tier: the NPC plays only with a player who is at least this close (2026-12-12); a typo means no gate.
+            String gateRaw = s.getString("game-tier", "");
+            if (gateRaw != null && !gateRaw.isBlank()) {
+                try {
+                    dialogs.gameTiers.put(id, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.valueOf(gateRaw.trim().toUpperCase(Locale.ROOT)));
+                } catch (IllegalArgumentException ignored) {
+                    // unknown tier name: the game stays open rather than silently locked forever
+                }
+            }
         }
         return dialogs;
     }
@@ -183,6 +198,11 @@ public final class NpcDialogs {
     }
 
     /** The talk-button wordings, friend talk, rumours and stories of an NPC; the common pools fill what it has none of. */
+    /** The tier a player must have with this NPC before it plays, or STRANGER when there is no gate. */
+    public me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier gameTier(Entry entry) {
+        return gameTiers.getOrDefault(entry.id(), me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER);
+    }
+
     public Flavor flavorOf(Entry entry) {
         Flavor own = flavors.getOrDefault(entry.id(), Flavor.EMPTY);
         var friendTalk = new ArrayList<>(own.friendTalk());

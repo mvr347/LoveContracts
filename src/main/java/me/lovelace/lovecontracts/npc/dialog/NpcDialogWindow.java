@@ -137,6 +137,15 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
                                        boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
                                        boolean storyOffered, boolean storyReady,
                                        List<me.lovelace.lovecontracts.npc.manager.NpcQuestManager.PersonalOffer> personalOffers) {
+        return options(entry, labels, quests, gamesAvailable, smallTalkReady, talkLabel, storyOffered, storyReady, personalOffers, "");
+    }
+
+    /** {@code gameLockedBy} is the tier name the player still lacks for the game (blank = the game is open). */
+    public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
+                                       boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
+                                       boolean storyOffered, boolean storyReady,
+                                       List<me.lovelace.lovecontracts.npc.manager.NpcQuestManager.PersonalOffer> personalOffers,
+                                       String gameLockedBy) {
         List<Option> out = new ArrayList<>();
         // Always clickable: without the goods the NPC answers in the chat that they are not here yet.
         for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
@@ -149,7 +158,11 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             out.add(new Option(Kind.MAIN, entry.mainLabel(), entry.main().name()));
         }
         if (!entry.game().isBlank() && gamesAvailable) {
-            out.add(new Option(Kind.GAME, entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel(), entry.game()));
+            String gameLabel = entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel();
+            out.add(gameLockedBy == null || gameLockedBy.isBlank()
+                    ? new Option(Kind.GAME, gameLabel, entry.game())
+                    // Greyed, no click: this NPC plays only with someone it knows well (2026-12-12).
+                    : new Option(Kind.GAME, gameLabel + " (с уровня «" + gameLockedBy + "»)", DONE));
         }
         // The talk button stays after a talk but is greyed out ("already talked") until the cooldown is over.
         String talk = talkLabel == null || talkLabel.isBlank() ? labels.smallTalk() : talkLabel;
@@ -314,12 +327,13 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
                 smallTalkReady(player, entry), dialogs.pick(player.getUniqueId(), entry, "talk-label", flavor.talkLabels()),
                 storyOffered, storyReady(player, npc),
-                plugin.getNpcQuestManager().personalOffers(player, npc, tier).stream().limit(2).toList());
+                plugin.getNpcQuestManager().personalOffers(player, npc, tier).stream().limit(2).toList(),
+                tier.atLeast(dialogs.gameTier(entry)) ? "" : dialogs.gameTier(entry).label());
 
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
-            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL) && DONE.equals(option.payload())) {
+            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL || option.kind() == Kind.GAME) && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
                 continue;
