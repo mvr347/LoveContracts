@@ -22,6 +22,15 @@ public final class NpcDialogs {
                         List<String> hello, List<String> bye) {
     }
 
+    /**
+     * A rumor the NPC tells on request (2026-12-12). {@code tier}: the least closeness needed to hear it; {@code unlessKnows}: an
+     * NPC spec (like a dialog key, e.g. {@code @tag:loveshops_type=wanderer}) - the rumor is not told to a player who already
+     * knows that NPC or has finished a personal chain, because for them it is no news. {@code requiresWanderer}: told only while
+     * the wanderer of LoveShops really is in town (a rumor about an arrival that did not happen would be a lie).
+     */
+    public record TownRumor(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier, List<String> lines, String unlessKnows, boolean requiresWanderer) {
+    }
+
     public record Labels(String questPrefix, String smallTalk, String smallTalkDone, String close, String gameDefault, String noGamePlugin,
                          String story, String storyDone) {
     }
@@ -39,6 +48,11 @@ public final class NpcDialogs {
     }
 
     private final Map<String, Flavor> flavors = new HashMap<>();
+    /** Entry id to the label of its "ask for rumors" button (only NPCs that spread rumors have one). */
+    private final Map<String, String> rumorLabels = new HashMap<>();
+    private final Map<String, List<TownRumor>> townRumors = new HashMap<>();
+    /** Entry id to the closest-tier gate of its game; absent = anyone may play. */
+    private final Map<String, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier> gameTiers = new HashMap<>();
     private Flavor commonFlavor = Flavor.EMPTY;
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
@@ -78,6 +92,15 @@ public final class NpcDialogs {
                         have.gameLabel(), have.gameBet(), have.greetings(), have.smallTalk(), entry.sound(), entry.pitch(), have.hello(), have.bye()));
             }
             if (have != null) addExtraLines(dialogs, server, defaults, entry.id());
+            // An old file has no rumors button: the bundled one applies until the owner writes their own rumor-label.
+            if (have != null && !has(server, "npcs." + entry.id() + ".rumor-label") && bundled.rumorLabels.containsKey(entry.id())) {
+                dialogs.rumorLabels.put(entry.id(), bundled.rumorLabels.get(entry.id()));
+                dialogs.townRumors.put(entry.id(), bundled.townRumors.getOrDefault(entry.id(), List.of()));
+            }
+            // An old file has no game-tier: the bundled gate applies until the owner writes their own (even an empty one).
+            if (have != null && !has(server, "npcs." + entry.id() + ".game-tier") && bundled.gameTiers.containsKey(entry.id())) {
+                dialogs.gameTiers.put(entry.id(), bundled.gameTiers.get(entry.id()));
+            }
             if (have != null) dialogs.flavors.put(entry.id(), mergedFlavor(server, "npcs." + entry.id() + ".",
                     dialogs.flavors.getOrDefault(entry.id(), Flavor.EMPTY), bundled.flavors.getOrDefault(entry.id(), Flavor.EMPTY)));
         }
@@ -157,6 +180,40 @@ public final class NpcDialogs {
                     joined(s.getStringList("small-talk"), s.getStringList("more-small-talk")), s.getString("sound", "").trim(),
                     (float) s.getDouble("sound-pitch", 1.0), List.copyOf(s.getStringList("hello")), List.copyOf(s.getStringList("bye"))));
             dialogs.flavors.put(id, flavorOf(s));
+            String rumorLabel = s.getString("rumor-label", "");
+            if (rumorLabel != null && !rumorLabel.isBlank()) {
+                dialogs.rumorLabels.put(id, rumorLabel.trim());
+                var rumors = new ArrayList<TownRumor>();
+                for (Map<?, ?> raw : s.getMapList("town-rumors")) {
+                    Object text = raw.get("text");
+                    var lines = new ArrayList<String>();
+                    if (text instanceof List<?> list) for (Object o : list) lines.add(String.valueOf(o));
+                    else if (text != null) lines.add(String.valueOf(text));
+                    if (lines.isEmpty()) continue;
+                    var tier = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER;
+                    Object rawTier = raw.get("tier");
+                    if (rawTier != null) {
+                        try {
+                            tier = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.valueOf(String.valueOf(rawTier).trim().toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException ignored) {
+                            // a misspelt tier means "anyone"
+                        }
+                    }
+                    Object unless = raw.get("unless-knows");
+                    rumors.add(new TownRumor(tier, List.copyOf(lines), unless == null ? "" : String.valueOf(unless).trim(),
+                            "wanderer-active".equalsIgnoreCase(String.valueOf(raw.get("requires")).trim())));
+                }
+                dialogs.townRumors.put(id, List.copyOf(rumors));
+            }
+            // game-tier: the NPC plays only with a player who is at least this close (2026-12-12); a typo means no gate.
+            String gateRaw = s.getString("game-tier", "");
+            if (gateRaw != null && !gateRaw.isBlank()) {
+                try {
+                    dialogs.gameTiers.put(id, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.valueOf(gateRaw.trim().toUpperCase(Locale.ROOT)));
+                } catch (IllegalArgumentException ignored) {
+                    // unknown tier name: the game stays open rather than silently locked forever
+                }
+            }
         }
         return dialogs;
     }
@@ -183,6 +240,20 @@ public final class NpcDialogs {
     }
 
     /** The talk-button wordings, friend talk, rumours and stories of an NPC; the common pools fill what it has none of. */
+    /** The label of the rumors button, or blank when this NPC does not spread rumors. */
+    public String rumorLabel(Entry entry) {
+        return rumorLabels.getOrDefault(entry.id(), "");
+    }
+
+    public List<TownRumor> townRumors(Entry entry) {
+        return townRumors.getOrDefault(entry.id(), List.of());
+    }
+
+    /** The tier a player must have with this NPC before it plays, or STRANGER when there is no gate. */
+    public me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier gameTier(Entry entry) {
+        return gameTiers.getOrDefault(entry.id(), me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER);
+    }
+
     public Flavor flavorOf(Entry entry) {
         Flavor own = flavors.getOrDefault(entry.id(), Flavor.EMPTY);
         var friendTalk = new ArrayList<>(own.friendTalk());
