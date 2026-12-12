@@ -183,4 +183,17 @@ class NpcDialogsTest {
         var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
         assertEquals(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER, dialogs.gameTier(hunter), "no gate by default");
     }
+
+    @Test
+    void heraldHasRumorsAndTheWandererNewsNeedsThePresenceAndAnUnknownWanderer() {
+        var dialogs = bundled();
+        var herald = dialogs.entries().stream().filter(e -> e.id().equals("herald")).findFirst().orElseThrow();
+        assertFalse(dialogs.rumorLabel(herald).isBlank());
+        var rumors = dialogs.townRumors(herald);
+        assertTrue(rumors.stream().anyMatch(r -> r.tier() == me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER));
+        var news = rumors.stream().filter(me.lovelace.lovecontracts.npc.dialog.NpcDialogs.TownRumor::requiresWanderer).findFirst().orElseThrow();
+        assertEquals("@tag:loveshops_type=wanderer", news.unlessKnows());
+        var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
+        assertTrue(dialogs.rumorLabel(hunter).isBlank(), "only the herald spreads rumors");
+    }
 }
