@@ -114,6 +114,9 @@ public final class LoveContracts extends JavaPlugin {
         refreshOutdatedData("contracts.yml");
         refreshOutdatedData("npc_quests.yml");
         refreshOutdatedData("npc_stories.yml");
+        // 2026-12-12: personal chains carry a data-version too, but nothing ever refreshed the file, so new chains never reached existing servers.
+        saveResourceIfMissing("npc_personal.yml");
+        refreshOutdatedData("npc_personal.yml");
         loadHeadsConfig(); // сам сохраняет heads.yml при первом запуске, см. ниже
 
         try {

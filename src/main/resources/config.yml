@@ -317,5 +317,12 @@ npc-actors:
   commissioner:
     tag-key: "loveshops_type"
     tag-value: "commissioner"
+  # 2026-12-12: возничий и астролог опознаются по меткам LoveEssential (выставляются командами bind), а не по номеру NPC.
+  carriage:
+    tag-key: "carriage-role"
+    tag-value: "carriage"
+  astrologer:
+    tag-key: "calamity-role"
+    tag-value: "astrologer"
   duelist:
     npc-key: "323"

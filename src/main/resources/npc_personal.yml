@@ -7,10 +7,10 @@
 # Пока идёт другое поручение, кнопка серая («сначала завершите текущее поручение»): ограничение quests.max-active действует.
 # 2026-12-10: награды личных цепочек могут быть не только монетами: unlock-recipe (рецепт LoveBrew), gems (базовые гемы
 # LoveClaims: domain, demos, ceres, vita), items, commands (консольные, %player%), bestiary: true (Полевой Бестиарий).
-# Гемы и рецепты выданы ТОЛЬКО одноразовым личным цепочкам: повторяемые поручения дали бы их фермой. data-version поднят до 2,
+# Гемы и рецепты выданы ТОЛЬКО одноразовым личным цепочкам: повторяемые поручения дали бы их фермой. data-version поднят (сейчас 3),
 # чтобы серверы получили новые цепочки (старый файл сохраняется копией, см. LoveContracts#syncDataFile).
 # ============================================================
-data-version: 2
+data-version: 3
 
 npc_quests:
   personal_hunter_wolf:
@@ -491,3 +491,80 @@ npc_quests:
     rewards:
       money: 160
       bestiary: true
+
+  # Особая цепочка астролога (2026-12-12): СЛОЖНАЯ, пять этапов, одноразовая. Тема - ночное небо: подзорная труба, аметисты для линз, ночные
+  # твари, из-за которых нельзя наблюдать, и возвращение с картой. Награда: монеты и один базовый гем Цереры (одноразовая цепочка, ферма исключена).
+  personal_astrologer_sky:
+    enabled: true
+    npc-key: "@actor:astrologer"
+    requires-tier: FRIEND
+    display-name: "<light_purple>Карта падающих звёзд</light_purple>"
+    tier: HARD
+    time-limit-minutes: 0
+    summary: "Астролог хочет составить карту ночного неба целиком, но ему нужна подзорная труба, линзы и спокойная ночь без нежити."
+    repeatable: false
+    cooldown-minutes: 0
+    initial-dialogue: greeting
+    dialogues:
+      greeting:
+        text:
+          - "<yellow>Астролог:</yellow> Я хочу составить полную карту падений. Для этого нужна хорошая труба, линзы из аметиста и ночь без непрошеных гостей."
+          - "<yellow>Астролог:</yellow> Работа долгая и не самая безопасная. Но ты, кажется, справишься."
+        options:
+          - {text: "Я помогу, рассчитывай на меня", action: ACCEPT_QUEST, bonus: true}
+          - {text: "Берусь за это", action: ACCEPT_QUEST}
+          - {text: "Не сейчас", action: CLOSE}
+    steps:
+      - step: 1
+        type: CRAFT_ITEM
+        material: SPYGLASS
+        count: 1
+        description: "Скрафтите подзорную трубу"
+      - step: 2
+        type: DELIVER_ITEM
+        material: SPYGLASS
+        count: 1
+        target-npc-key: "@actor:astrologer"
+        target-npc-name: "Астролог"
+        description: "Передайте астрологу подзорную трубу"
+        dialogue:
+          text:
+            - "<yellow>Астролог:</yellow> Хорошая работа, линзы чистые. Теперь нужен аметист: он ловит свет звёзд лучше стекла."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 3
+        type: DELIVER_ITEM
+        material: AMETHYST_SHARD
+        count: 12
+        target-npc-key: "@actor:astrologer"
+        target-npc-name: "Астролог"
+        description: "Передайте астрологу 12 осколков аметиста"
+        dialogue:
+          text:
+            - "<yellow>Астролог:</yellow> Прозрачные, ровные. Но ночью мне мешают скелеты на холме: звон костей сбивает счёт."
+          options:
+            - {text: "Вот, всё принёс", action: COMPLETE_STEP, bonus: true}
+            - {text: "Передать", action: COMPLETE_STEP}
+            - {text: "Ещё собираю", action: CLOSE}
+      - step: 4
+        type: KILL_ENTITY
+        entity-type: SKELETON
+        count: 20
+        description: "Расчистите холм: победите 20 скелетов"
+      - step: 5
+        type: VISIT_NPC
+        target-npc-key: "@actor:astrologer"
+        target-npc-name: "Астролог"
+        description: "Вернитесь к астрологу"
+        dialogue:
+          text:
+            - "<yellow>Астролог:</yellow> Тишина. Наконец-то можно считать. Карта почти готова, и ты в ней отмечен как помощник."
+          options:
+            - {text: "Рассказать", action: COMPLETE_STEP}
+            - {text: "Позже", action: CLOSE}
+    rewards:
+      money: 520
+      gems:
+        ceres: 1
