@@ -30,7 +30,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z0-9_\\-.]{1,64}");
 
-    public enum Kind { QUEST, PERSONAL, MAIN, GAME, SMALL_TALK, STORY, CLOSE }
+    public enum Kind { QUEST, PERSONAL, MAIN, GAME, SMALL_TALK, STORY, RUMOR, CLOSE }
 
     /** Payload of the greyed-out talk button. */
     static final String DONE = "done";
@@ -137,6 +137,15 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
                                        boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
                                        boolean storyOffered, boolean storyReady,
                                        List<me.lovelace.lovecontracts.npc.manager.NpcQuestManager.PersonalOffer> personalOffers) {
+        return options(entry, labels, quests, gamesAvailable, smallTalkReady, talkLabel, storyOffered, storyReady, personalOffers, "");
+    }
+
+    /** {@code gameLockedBy} is the tier name the player still lacks for the game (blank = the game is open). */
+    public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
+                                       boolean gamesAvailable, boolean smallTalkReady, String talkLabel,
+                                       boolean storyOffered, boolean storyReady,
+                                       List<me.lovelace.lovecontracts.npc.manager.NpcQuestManager.PersonalOffer> personalOffers,
+                                       String gameLockedBy) {
         List<Option> out = new ArrayList<>();
         // Always clickable: without the goods the NPC answers in the chat that they are not here yet.
         for (QuestLine q : quests) out.add(new Option(Kind.QUEST, labels.questPrefix() + q.text(), q.questId()));
@@ -149,7 +158,11 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             out.add(new Option(Kind.MAIN, entry.mainLabel(), entry.main().name()));
         }
         if (!entry.game().isBlank() && gamesAvailable) {
-            out.add(new Option(Kind.GAME, entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel(), entry.game()));
+            String gameLabel = entry.gameLabel().isBlank() ? labels.gameDefault() : entry.gameLabel();
+            out.add(gameLockedBy == null || gameLockedBy.isBlank()
+                    ? new Option(Kind.GAME, gameLabel, entry.game())
+                    // Greyed, no click: this NPC plays only with someone it knows well (2026-12-12).
+                    : new Option(Kind.GAME, gameLabel + " (с уровня «" + gameLockedBy + "»)", DONE));
         }
         // The talk button stays after a talk but is greyed out ("already talked") until the cooldown is over.
         String talk = talkLabel == null || talkLabel.isBlank() ? labels.smallTalk() : talkLabel;
@@ -245,6 +258,81 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "story");
     }
 
+    private final java.util.Map<String, Long> rumorUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, Integer> lastRumor = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Rumors the player may hear now: tier reached and, for a "news about an NPC" rumor, the NPC is still unknown to them. */
+    private List<Integer> openRumors(Player player, NpcDialogs.Entry entry, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier) {
+        var all = dialogs.townRumors(entry);
+        var open = new ArrayList<Integer>();
+        for (int i = 0; i < all.size(); i++) {
+            var rumor = all.get(i);
+            if (!tier.atLeast(rumor.tier())) continue;
+            if (rumor.requiresWanderer() && !wandererInTown()) continue;
+            if (!rumor.unlessKnows().isBlank() && playerKnows(player, rumor.unlessKnows())) continue;
+            open.add(i);
+        }
+        return open;
+    }
+
+    /**
+     * Whether the player already knows an NPC kind: closeness of at least ACQUAINTANCE with any NPC matching the spec, or any
+     * finished personal chain (2026-12-12, owner: a rumor about a person the player has met is not told to them).
+     */
+    private boolean playerKnows(Player player, String spec) {
+        if (plugin.getNpcQuestManager().hasCompletedPersonal(player)) return true;
+        var relations = plugin.getNpcRelations();
+        var provider = dev.lovelace.lovecore.api.LoveCore.loveEssential(dev.lovelace.lovecore.api.npc.NpcProvider.class).orElse(null);
+        if (relations == null || provider == null) return false;
+        for (NpcHandle other : provider.all()) {
+            if (plugin.getNpcQuestManager().matchesNpc(spec, other)
+                    && relations.tier(player, other.key()).atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE)) return true;
+        }
+        return false;
+    }
+
+    /** Whether LoveShops' wanderer is in town now (reflection, no hard dependency); any failure means "not proven", so false. */
+    private static boolean wandererInTown() {
+        var shops = Bukkit.getPluginManager().getPlugin("LoveShops");
+        if (shops == null || !shops.isEnabled()) return false;
+        try {
+            Object manager = shops.getClass().getMethod("getWandererManager").invoke(shops);
+            return manager != null && Boolean.TRUE.equals(manager.getClass().getMethod("isWandererActive").invoke(manager));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private boolean rumorReady(Player player, NpcHandle npc, NpcDialogs.Entry entry, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier) {
+        if (openRumors(player, entry, tier).isEmpty()) return false;
+        if (dev.lovelace.lovecore.api.LoveCore.bypassing(player)) return true;
+        Long until = rumorUntil.get(player.getUniqueId() + ":" + npc.key());
+        return until == null || until <= System.currentTimeMillis();
+    }
+
+    /** "What is heard in town?": one rumor into the chat, a pause before the next; the deeper the acquaintance, the more it knows. */
+    private void rumor(Player player, NpcHandle npc, NpcDialogs.Entry entry) {
+        var relations = plugin.getNpcRelations();
+        var tier = relations == null ? me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER : relations.tier(player, npc.key());
+        if (!rumorReady(player, npc, entry, tier)) return;
+        var open = openRumors(player, entry, tier);
+        String memory = player.getUniqueId() + ":" + npc.key();
+        // Never the same rumor twice in a row while there is another to tell.
+        Integer previous = lastRumor.get(memory);
+        var choices = new ArrayList<>(open);
+        if (choices.size() > 1) choices.remove(previous);
+        int index = choices.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(choices.size()));
+        lastRumor.put(memory, index);
+        long cooldown = Math.max(0, plugin.getConfig().getInt("npc.relations.rumor-cooldown-seconds", 300)) * 1000L;
+        rumorUntil.put(memory, System.currentTimeMillis() + cooldown);
+        voice(player, entry);
+        String name = speakerName(npc, entry);
+        for (String line : dialogs.townRumors(entry).get(index).lines()) {
+            player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
+        }
+        if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "story");
+    }
+
     /** Player + NPC to the moment they may chat again. */
     private final java.util.Map<String, Long> smallTalkUntil = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -281,6 +369,8 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         smallTalkUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
         storyUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
         heardStories.keySet().removeIf(k -> k.startsWith(player + ":"));
+        rumorUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
+        lastRumor.keySet().removeIf(k -> k.startsWith(player + ":"));
     }
 
     /** The NPC's own sound when the window opens or it talks (config: sound, sound-pitch per NPC). */
@@ -311,15 +401,27 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         var flavor = dialogs.flavorOf(entry);
         boolean storyOffered = tier.atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE)
                 && (!flavor.stories().isEmpty() || !flavor.rumors().isEmpty());
-        var options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
+        List<Option> options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
                 smallTalkReady(player, entry), dialogs.pick(player.getUniqueId(), entry, "talk-label", flavor.talkLabels()),
                 storyOffered, storyReady(player, npc),
-                plugin.getNpcQuestManager().personalOffers(player, npc, tier).stream().limit(2).toList());
+                plugin.getNpcQuestManager().personalOffers(player, npc, tier).stream().limit(2).toList(),
+                tier.atLeast(dialogs.gameTier(entry)) ? "" : dialogs.gameTier(entry).label());
+
+        // The rumors button (the herald): greyed while the NPC has nothing new, no click then.
+        String rumorLabel = dialogs.rumorLabel(entry);
+        if (!rumorLabel.isBlank()) {
+            var withRumor = new ArrayList<>(options);
+            int close = withRumor.size() - 1;
+            withRumor.add(Math.max(0, close), rumorReady(player, npc, entry, tier)
+                    ? new Option(Kind.RUMOR, rumorLabel, "")
+                    : new Option(Kind.RUMOR, dialogs.labels().storyDone(), DONE));
+            options = withRumor;
+        }
 
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
-            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL) && DONE.equals(option.payload())) {
+            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL || option.kind() == Kind.GAME || option.kind() == Kind.RUMOR) && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
                 continue;
@@ -353,6 +455,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             case GAME -> confirmGame(player, npc, entry);
             case SMALL_TALK -> smallTalk(player, npc, entry);
             case STORY -> story(player, npc, entry);
+            case RUMOR -> rumor(player, npc, entry);
             case PERSONAL -> plugin.getNpcQuestManager().openNpcInteraction(player, option.payload());
             case CLOSE -> {
             }

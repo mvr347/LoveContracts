@@ -166,4 +166,34 @@ class NpcDialogsTest {
         var resting = NpcDialogWindow.options(hunter, dialogs.labels(), List.of(), true, true, "", true, false);
         assertTrue(resting.stream().anyMatch(o -> o.kind() == Kind.STORY && "done".equals(o.payload())));
     }
+
+    @Test
+    void duelistAndFeudalPlayOnlyWithAFriendAndTheButtonSaysWhy() {
+        var dialogs = bundled();
+        for (String id : List.of("duelist", "feudal")) {
+            var entry = dialogs.entries().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
+            assertEquals(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.FRIEND, dialogs.gameTier(entry), id);
+            var locked = NpcDialogWindow.options(entry, dialogs.labels(), List.of(), true, true, "", false, false, List.of(), "Приятель");
+            var game = locked.stream().filter(o -> o.kind() == Kind.GAME).findFirst().orElseThrow();
+            assertEquals("done", game.payload(), "a locked game button has no action");
+            assertTrue(game.label().contains("Приятель"));
+            var open = NpcDialogWindow.options(entry, dialogs.labels(), List.of(), true, true, "", false, false, List.of(), "");
+            assertEquals("CHESS", open.stream().filter(o -> o.kind() == Kind.GAME).findFirst().orElseThrow().payload());
+        }
+        var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
+        assertEquals(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER, dialogs.gameTier(hunter), "no gate by default");
+    }
+
+    @Test
+    void heraldHasRumorsAndTheWandererNewsNeedsThePresenceAndAnUnknownWanderer() {
+        var dialogs = bundled();
+        var herald = dialogs.entries().stream().filter(e -> e.id().equals("herald")).findFirst().orElseThrow();
+        assertFalse(dialogs.rumorLabel(herald).isBlank());
+        var rumors = dialogs.townRumors(herald);
+        assertTrue(rumors.stream().anyMatch(r -> r.tier() == me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER));
+        var news = rumors.stream().filter(me.lovelace.lovecontracts.npc.dialog.NpcDialogs.TownRumor::requiresWanderer).findFirst().orElseThrow();
+        assertEquals("@tag:loveshops_type=wanderer", news.unlessKnows());
+        var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
+        assertTrue(dialogs.rumorLabel(hunter).isBlank(), "only the herald spreads rumors");
+    }
 }

@@ -535,7 +535,7 @@ public class NpcQuestManager implements Listener {
      * (any NPC with that owner tag; a trailing * in v means "starts with") and {@code @name:text} (the name contains the
      * text), which is how every NPC of a kind (all sellers, the innkeeper) is recognised without binding each one.
      */
-    boolean matchesNpc(String configured, dev.lovelace.lovecore.api.npc.NpcHandle npc) {
+    public boolean matchesNpc(String configured, dev.lovelace.lovecore.api.npc.NpcHandle npc) {
         if (configured == null || npc == null) return false;
         if (configured.contains("|")) {
             for (String option : configured.split("\\|")) if (matchesNpc(option.trim(), npc)) return true;
@@ -1020,6 +1020,14 @@ public class NpcQuestManager implements Listener {
                     net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(quest.getDisplayName()), full));
         }
         return out;
+    }
+
+    /** Whether the player has finished at least one personal chain of any NPC (unknown history counts as none). */
+    public boolean hasCompletedPersonal(Player player) {
+        var history = completed.get(player.getUniqueId());
+        if (history == null) return false;
+        for (String id : personal.keySet()) if (history.containsKey(id)) return true;
+        return false;
     }
 
     public int activeCount(Player player) {
