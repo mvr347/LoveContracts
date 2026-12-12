@@ -768,6 +768,12 @@ public class NpcQuestManager implements Listener {
         });
     }
 
+    /**
+     * Player metadata set by LoveEssential's profile settings while the player has NPC dialogs switched off (owner request,
+     * 2026-12-12). Shared through metadata, like {@code craftsman_hub_until}, so a change applies at once with no re-read.
+     */
+    public static final String DIALOGS_OFF_FLAG = "npc_dialogs_off";
+
     /** Repeat clicks on one NPC within this window are ignored: a spammed click must not reopen windows or flood the chat. */
     private static final long CLICK_WINDOW_MILLIS = 600L;
     private final me.lovelace.lovecontracts.util.ClickGate clickGate = new me.lovelace.lovecontracts.util.ClickGate();
@@ -800,6 +806,16 @@ public class NpcQuestManager implements Listener {
         }
         var control = controlQuests(player, key);
         if (entry == null) {
+            if (control.isEmpty()) return;
+            event.setCancelled(true);
+            if (control.size() == 1) openNpcInteraction(player, control.getFirst().getId());
+            else plugin.getContractBoard().openChains(player, control.stream().map(NpcQuest::getId).toList());
+            return;
+        }
+        // Dialogs switched off in the profile: the old behaviour. Ordinary quests (control points) still work; personal
+        // quests, games and talks live only inside the dialog window and are unavailable; any other click is left to
+        // the NPC's own plugin (shop, smith...) because the event is not cancelled.
+        if (player.hasMetadata(DIALOGS_OFF_FLAG)) {
             if (control.isEmpty()) return;
             event.setCancelled(true);
             if (control.size() == 1) openNpcInteraction(player, control.getFirst().getId());
