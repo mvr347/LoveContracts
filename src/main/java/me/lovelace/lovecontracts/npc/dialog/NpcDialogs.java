@@ -28,6 +28,16 @@ public final class NpcDialogs {
      * knows that NPC or has finished a personal chain, because for them it is no news. {@code requiresWanderer}: told only while
      * the wanderer of LoveShops really is in town (a rumor about an arrival that did not happen would be a lie).
      */
+    /**
+     * A custom button of an NPC window ({@code actions:} in npc_dialogs.yml, 2026-12-14): an optional price, an optional tier gate,
+     * an optional one-time grant key (shared by every action with the same key) and a console command ({@code %player%}).
+     * {@code say} is the NPC's answer after it ran. {@code ack}: the command must confirm itself by setting the player metadata
+     * {@link NpcDialogWindow#ACK_KEY} (a dispatched console command reports "found" even when it refused, so the answer is read
+     * from the metadata the command sets only on real success); without the confirmation the price is given back.
+     */
+    public record Action(String id, String label, String price, String command, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier,
+                         String once, String say, String onceSay, boolean ack) { }
+
     public record TownRumor(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier, List<String> lines, String unlessKnows, boolean requiresWanderer) {
     }
 
@@ -50,6 +60,7 @@ public final class NpcDialogs {
     private final Map<String, Flavor> flavors = new HashMap<>();
     /** Entry id to the label of its "ask for rumors" button (only NPCs that spread rumors have one). */
     private final Map<String, String> rumorLabels = new HashMap<>();
+    private final Map<String, List<Action>> actions = new HashMap<>();
     private final Map<String, List<TownRumor>> townRumors = new HashMap<>();
     /** Entry id to the closest-tier gate of its game; absent = anyone may play. */
     private final Map<String, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier> gameTiers = new HashMap<>();
@@ -96,6 +107,10 @@ public final class NpcDialogs {
             if (have != null && !has(server, "npcs." + entry.id() + ".rumor-label") && bundled.rumorLabels.containsKey(entry.id())) {
                 dialogs.rumorLabels.put(entry.id(), bundled.rumorLabels.get(entry.id()));
                 dialogs.townRumors.put(entry.id(), bundled.townRumors.getOrDefault(entry.id(), List.of()));
+            }
+            // An old file has no actions: the bundled buttons apply until the owner writes their own list.
+            if (have != null && !has(server, "npcs." + entry.id() + ".actions") && bundled.actions.containsKey(entry.id())) {
+                dialogs.actions.put(entry.id(), bundled.actions.get(entry.id()));
             }
             // An old file has no game-tier: the bundled gate applies until the owner writes their own (even an empty one).
             if (have != null && !has(server, "npcs." + entry.id() + ".game-tier") && bundled.gameTiers.containsKey(entry.id())) {
@@ -174,7 +189,7 @@ public final class NpcDialogs {
                 main = Main.FUNCTION;
             }
             String game = s.getString("game", "");
-            dialogs.entries.put(id, new Entry(id, s.getString("key").trim(), main,
+            dialogs.entries.put(id, new Entry(id, upgradeKey(s.getString("key").trim()), main,
                     s.getString("main-label", ""), game == null ? "" : game.trim().toUpperCase(Locale.ROOT),
                     s.getString("game-label", ""), Math.max(0L, s.getLong("game-bet", 0L)), joined(s.getStringList("greetings"), s.getStringList("more-greetings")),
                     joined(s.getStringList("small-talk"), s.getStringList("more-small-talk")), s.getString("sound", "").trim(),
@@ -205,6 +220,8 @@ public final class NpcDialogs {
                 }
                 dialogs.townRumors.put(id, List.copyOf(rumors));
             }
+            var parsed = parseActions(s);
+            if (!parsed.isEmpty()) dialogs.actions.put(id, parsed);
             // game-tier: the NPC plays only with a player who is at least this close (2026-12-12); a typo means no gate.
             String gateRaw = s.getString("game-tier", "");
             if (gateRaw != null && !gateRaw.isBlank()) {
@@ -241,6 +258,42 @@ public final class NpcDialogs {
 
     /** The talk-button wordings, friend talk, rumours and stories of an NPC; the common pools fill what it has none of. */
     /** The label of the rumors button, or blank when this NPC does not spread rumors. */
+    /** The astrologer became the meteorologist (2026-12-14): an old file keeps matching both tags, so the NPC is found before and after the retag. */
+    static String upgradeKey(String key) {
+        return "@tag:calamity-role=astrologer".equals(key) ? "@tag:calamity-role=meteorologist|@tag:calamity-role=astrologer" : key;
+    }
+
+    private static List<Action> parseActions(ConfigurationSection s) {
+        var out = new ArrayList<Action>();
+        for (Map<?, ?> raw : s.getMapList("actions")) {
+            String id = String.valueOf(raw.get("id") == null ? "" : raw.get("id")).trim();
+            String label = String.valueOf(raw.get("label") == null ? "" : raw.get("label")).trim();
+            String command = String.valueOf(raw.get("command") == null ? "" : raw.get("command")).trim();
+            // "done" is the payload of a greyed button: an action with that id would never be clickable.
+            if (id.isEmpty() || label.isEmpty() || command.isEmpty() || NpcDialogWindow.DONE.equals(id)) continue;
+            var tier = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER;
+            Object rawTier = raw.get("tier");
+            if (rawTier != null) {
+                try {
+                    tier = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.valueOf(String.valueOf(rawTier).trim().toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {
+                    // a misspelt tier means "anyone"
+                }
+            }
+            out.add(new Action(id, label, text(raw.get("price")), command, tier, text(raw.get("once")), text(raw.get("say")), text(raw.get("once-say")),
+                    Boolean.parseBoolean(text(raw.get("ack")))));
+        }
+        return List.copyOf(out);
+    }
+
+    private static String text(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    public List<Action> actions(Entry entry) {
+        return actions.getOrDefault(entry.id(), List.of());
+    }
+
     public String rumorLabel(Entry entry) {
         return rumorLabels.getOrDefault(entry.id(), "");
     }

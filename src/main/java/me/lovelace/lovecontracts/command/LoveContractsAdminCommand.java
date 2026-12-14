@@ -35,7 +35,7 @@ import java.util.logging.Level;
 public class LoveContractsAdminCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of(
-            "reload", "rotate", "create", "npc", "sign", "gui", "chains", "chain", "refusals", "complete", "fail", "stats", "reset", "toggle", "help");
+            "reload", "rotate", "create", "npc", "sign", "gui", "chains", "chain", "refusals", "complete", "fail", "stats", "reset", "toggle", "relate", "help");
     private static final List<String> GUI_ACTIONS = List.of("open");
     private static final List<String> SIGN_SUBCOMMANDS = List.of("bind", "unbind", "list");
     private static final List<String> PLAYER_ARG_SUBCOMMANDS = List.of("complete", "fail", "stats", "reset", "toggle");
@@ -75,10 +75,33 @@ public class LoveContractsAdminCommand implements CommandExecutor, TabCompleter 
             case "stats" -> stats(sender, args);
             case "reset" -> reset(sender, args);
             case "toggle" -> toggle(sender, args);
+            case "relate" -> relate(sender, args);
             case "help" -> sendHelp(sender);
             default -> sendHelp(sender);
         }
         return true;
+    }
+
+    /**
+     * {@code relate <player> <actor> <reason> [name...]}: adds the configured gain {@code npc.relations.gains.<reason>} to the closeness
+     * between a player and the NPC of an actor ({@code npc-actors} in config.yml). Other plugins call it from the console (LoveEssential
+     * rewards the meteorologist's mini-games this way), so they need no API dependency on this plugin. The daily cap still applies.
+     */
+    private void relate(CommandSender sender, String[] args) {
+        if (args.length < 4) {
+            sender.sendMessage(mm.deserialize("<red>✖ Использование: /lovecontractsadmin relate <игрок> <актёр> <причина> [имя NPC]</red>"));
+            return;
+        }
+        var target = plugin.getServer().getPlayerExact(args[1]);
+        var relations = plugin.getNpcRelations();
+        String key = plugin.getNpcQuestManager().actorKey(args[2]);
+        if (target == null || relations == null || key == null) {
+            sender.sendMessage(mm.deserialize("<red>✖ Игрок не в сети, отношения выключены или актёр «" + mm.escapeTags(args[2]) + "» не найден в мире.</red>"));
+            return;
+        }
+        String name = args.length > 4 ? String.join(" ", java.util.Arrays.copyOfRange(args, 4, args.length)) : args[2];
+        int added = relations.award(target, key, name, args[3]);
+        sender.sendMessage(mm.deserialize("<green>✔ Очки отношения: +" + added + "</green>"));
     }
 
     /**

@@ -58,6 +58,7 @@ public final class NpcQuestStorage {
             q.executeUpdate("ALTER TABLE player_npc_quests ADD COLUMN advance_paid INTEGER NOT NULL DEFAULT 0");
         }
         QuestRefusalStorage.initialize(c);
+        DialogGrantStorage.initialize(c);
         ContractIncome.initialize(c);
         me.lovelace.lovecontracts.service.AchievementEntitlements.initialize(c);
         me.lovelace.lovecontracts.npc.relation.AffinityStorage.initialize(c);

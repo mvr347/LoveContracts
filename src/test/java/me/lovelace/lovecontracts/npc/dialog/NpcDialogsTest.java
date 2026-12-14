@@ -209,4 +209,72 @@ class NpcDialogsTest {
         assertEquals("Как дела?", NpcDialogs.talkLabelFor(List.of("Как дела?"), tiers[tiers.length - 1]), "a short list repeats its last line");
         assertEquals("", NpcDialogs.talkLabelFor(List.of(), tiers[0]));
     }
+
+    private static YamlConfiguration bundledYaml() {
+        var in = NpcDialogsTest.class.getClassLoader().getResourceAsStream("npc_dialogs.yml");
+        return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void meteorologistHasPaidGameAndOneTimeSealButtons() {
+        var dialogs = bundled();
+        var entry = dialogs.entries().stream().filter(e -> e.id().equals("astrologer")).findFirst().orElseThrow();
+        var actions = dialogs.actions(entry);
+        assertEquals(List.of("sky", "sky-game", "seal-meteor", "seal-rift"), actions.stream().map(NpcDialogs.Action::id).toList());
+        var sky = actions.get(0);
+        assertFalse(sky.price().isBlank(), "listening to the sky is paid");
+        assertTrue(sky.command().startsWith("calamity meteorologist paid"));
+        assertTrue(actions.get(1).price().isBlank(), "starting a game is free once it is open");
+        for (var seal : actions.subList(2, 4)) {
+            assertEquals(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.CLOSE, seal.tier(), "the seal is for the top tier only");
+            assertEquals("meteorologist-seal", seal.once(), "both seals share one grant: once in total");
+            assertTrue(seal.command().startsWith("calamity ritual give %player% "));
+        }
+        for (var action : actions) assertTrue(action.command().contains("%player%"), action.id());
+        // These two take coins or a one-time grant, so they must confirm success; the free game start does not need to.
+        for (var action : actions)
+            assertEquals(!action.id().equals("sky-game"), action.ack(), "ack of " + action.id());
+        assertEquals(actions.size(), actions.stream().map(NpcDialogs.Action::id).distinct().count(), "ids are unique: the click finds the action by id");
+    }
+
+    @Test
+    void oldAstrologerFileFindsTheRetaggedNpcAndGetsTheNewButtons() {
+        var old = new YamlConfiguration();
+        old.set("npcs.astrologer.key", "@tag:calamity-role=astrologer");
+        old.set("npcs.astrologer.greetings", List.of("Старое"));
+        old.set("npcs.astrologer.small-talk", List.of("Старая болтовня"));
+        var dialogs = NpcDialogs.loadMerged(old, bundledYaml());
+        var entry = dialogs.entries().stream().filter(e -> e.id().equals("astrologer")).findFirst().orElseThrow();
+        assertEquals("@tag:calamity-role=meteorologist|@tag:calamity-role=astrologer", entry.key(),
+                "the old tag still matches until the retag is saved, and the new one after it");
+        assertEquals(4, dialogs.actions(entry).size(), "an old file has no actions: the bundled ones apply");
+        assertEquals(1, dialogs.entries().stream().filter(e -> e.key().contains("calamity-role")).count(),
+                "one entry for the NPC: the chatterbox secret would wait for a second one forever");
+    }
+
+    @Test
+    void ownerActionsOfAnOldFileAreNotReplaced() {
+        var old = new YamlConfiguration();
+        old.set("npcs.astrologer.key", "@tag:calamity-role=meteorologist");
+        old.set("npcs.astrologer.greetings", List.of("Старое"));
+        old.set("npcs.astrologer.small-talk", List.of("Старая болтовня"));
+        old.set("npcs.astrologer.actions", List.of(java.util.Map.of("id", "mine", "label", "Моя кнопка", "command", "say hi %player%")));
+        var dialogs = NpcDialogs.loadMerged(old, bundledYaml());
+        var entry = dialogs.entries().stream().filter(e -> e.id().equals("astrologer")).findFirst().orElseThrow();
+        assertEquals(List.of("mine"), dialogs.actions(entry).stream().map(NpcDialogs.Action::id).toList());
+    }
+
+    @Test
+    void brokenActionsAreSkippedNotFatal() {
+        var yaml = new YamlConfiguration();
+        yaml.set("npcs.a.key", "@actor:a");
+        yaml.set("npcs.a.actions", List.of(
+                java.util.Map.of("id", "no-command", "label", "x"),
+                java.util.Map.of("label", "no id", "command", "say"),
+                java.util.Map.of("id", "ok", "label", "Ок", "command", "say %player%", "tier", "typo")));
+        var dialogs = NpcDialogs.load(yaml);
+        var entry = dialogs.entries().iterator().next();
+        assertEquals(List.of("ok"), dialogs.actions(entry).stream().map(NpcDialogs.Action::id).toList());
+        assertEquals(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER, dialogs.actions(entry).get(0).tier(), "a misspelt tier means anyone");
+    }
 }

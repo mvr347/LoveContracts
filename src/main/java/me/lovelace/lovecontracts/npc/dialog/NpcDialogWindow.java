@@ -30,7 +30,10 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z0-9_\\-.]{1,64}");
 
-    public enum Kind { QUEST, PERSONAL, MAIN, GAME, SMALL_TALK, STORY, RUMOR, CLOSE }
+    public enum Kind { QUEST, PERSONAL, MAIN, GAME, SMALL_TALK, STORY, RUMOR, ACTION, CLOSE }
+
+    /** Metadata a confirming console command sets on the player (see {@link NpcDialogs.Action#ack()}). */
+    public static final String ACK_KEY = "calamity_cmd_ok";
 
     /** Payload of the greyed-out talk button. */
     static final String DONE = "done";
@@ -440,10 +443,23 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             options = withRumor;
         }
 
+        // Custom buttons of the entry (npc_dialogs.yml "actions:"): before "close"; greyed while the player is not close enough.
+        var customActions = dialogs.actions(entry);
+        if (!customActions.isEmpty()) {
+            var withActions = new ArrayList<>(options);
+            int at = Math.max(0, withActions.size() - 1);
+            for (var custom : customActions) {
+                withActions.add(at++, tier.atLeast(custom.tier())
+                        ? new Option(Kind.ACTION, custom.label(), custom.id())
+                        : new Option(Kind.ACTION, custom.label() + " (с уровня «" + custom.tier().label() + "»)", DONE));
+            }
+            options = withActions;
+        }
+
         var callbackOptions = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build();
         List<ActionButton> buttons = new ArrayList<>();
         for (Option option : options) {
-            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL || option.kind() == Kind.GAME || option.kind() == Kind.RUMOR) && DONE.equals(option.payload())) {
+            if ((option.kind() == Kind.SMALL_TALK || option.kind() == Kind.STORY || option.kind() == Kind.PERSONAL || option.kind() == Kind.GAME || option.kind() == Kind.RUMOR || option.kind() == Kind.ACTION) && DONE.equals(option.payload())) {
                 // No callback: pressing it only closes the window, nothing is said.
                 buttons.add(ActionButton.create(MM.deserialize("<dark_gray>" + MM.escapeTags(option.label())), null, 260, null));
                 continue;
@@ -479,9 +495,120 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             case STORY -> story(player, npc, entry);
             case RUMOR -> rumor(player, npc, entry);
             case PERSONAL -> plugin.getNpcQuestManager().openNpcInteraction(player, option.payload());
+            case ACTION -> action(player, npc, entry, option.payload());
             case CLOSE -> {
             }
         }
+    }
+
+    /** One daemon thread for the grant table: claim and release of one player must keep their order. */
+    private static final java.util.concurrent.ExecutorService GRANTS = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "lovecontracts-dialog-grants");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    /** A custom button: checks the tier, then runs it at once or, for a one-time grant, after the grant row is written. */
+    private void action(Player player, NpcHandle npc, NpcDialogs.Entry entry, String id) {
+        var action = dialogs.actions(entry).stream().filter(a -> a.id().equals(id)).findFirst().orElse(null);
+        if (action == null) return;
+        var relations = plugin.getNpcRelations();
+        var tier = relations == null ? me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.STRANGER : relations.tier(player, npc.key());
+        if (!tier.atLeast(action.tier())) return;
+        String speaker = speakerName(npc, entry);
+        if (action.once().isBlank()) {
+            runAction(player, speaker, action);
+            return;
+        }
+        java.util.UUID uuid = player.getUniqueId();
+        GRANTS.execute(() -> {
+            boolean first;
+            try (var c = plugin.getDatabase().getConnection()) {
+                // Row first, hand-out second: a crash in between loses the grant, it never doubles it.
+                first = me.lovelace.lovecontracts.npc.storage.DialogGrantStorage.claim(c, uuid, action.once(), System.currentTimeMillis());
+            } catch (java.sql.SQLException error) {
+                plugin.getLogger().warning("NPC dialog grant " + action.once() + " not written: " + error.getMessage());
+                return;
+            }
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!first) {
+                        Player live = Bukkit.getPlayer(uuid);
+                        if (live != null) say(live, speaker, action.onceSay().isBlank() ? "Это ты уже получал." : action.onceSay());
+                        return;
+                    }
+                    Player live = Bukkit.getPlayer(uuid);
+                    if (live == null || !runAction(live, speaker, action)) releaseGrant(uuid, action.once());
+                });
+            } catch (org.bukkit.plugin.IllegalPluginAccessException disabling) {
+                // The server is stopping: the hand-out will not happen, so the row must not stay behind.
+                releaseGrantNow(uuid, action.once());
+            }
+        });
+    }
+
+    private void releaseGrant(java.util.UUID uuid, String key) {
+        GRANTS.execute(() -> releaseGrantNow(uuid, key));
+    }
+
+    private void releaseGrantNow(java.util.UUID uuid, String key) {
+        try (var c = plugin.getDatabase().getConnection()) {
+            me.lovelace.lovecontracts.npc.storage.DialogGrantStorage.release(c, uuid, key);
+        } catch (java.sql.SQLException error) {
+            plugin.getLogger().warning("NPC dialog grant " + key + " not released: " + error.getMessage());
+        }
+    }
+
+    /**
+     * Charges the price (real coins: bypass does not lift it), runs the console command and tells the answer. A command that
+     * did not run gives the coins back. Main thread; false means nothing was handed out.
+     */
+    private boolean runAction(Player player, String speaker, NpcDialogs.Action action) {
+        var economy = dev.lovelace.lovecore.api.LoveCore.service(dev.lovelace.lovecore.api.economy.LoveEconomy.class).orElse(null);
+        long price = 0;
+        if (!action.price().isBlank()) {
+            if (economy == null) {
+                say(player, speaker, "Сейчас я не могу взять плату. Приходи позже.");
+                return false;
+            }
+            try {
+                price = Math.max(0L, economy.parse(action.price()));
+            } catch (RuntimeException unreadable) {
+                plugin.getLogger().warning("NPC dialog action " + action.id() + ": price '" + action.price() + "' is not readable");
+                return false;
+            }
+            if (price > 0 && (!economy.has(player, price) || !economy.charge(player, price))) {
+                say(player, speaker, "Тебе не хватает монет.");
+                return false;
+            }
+        }
+        if (action.ack()) consumeAck(player);
+        boolean ran;
+        try {
+            ran = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), action.command().replace("%player%", player.getName()));
+        } catch (RuntimeException error) {
+            plugin.getLogger().warning("NPC dialog action " + action.id() + " failed: " + error);
+            ran = false;
+        }
+        // dispatchCommand only says the command exists; a refusal (offline target, wrong time, a bad argument) still returns true.
+        if (ran && action.ack()) ran = consumeAck(player);
+        if (!ran) {
+            if (price > 0 && economy != null) economy.give(player, price);
+            say(player, speaker, "Не получилось. Попробуй позже.");
+            return false;
+        }
+        say(player, speaker, action.say());
+        return true;
+    }
+
+    /** Reads and clears the confirmation set by another plugin's command (the dispatch is synchronous, so it is reliable). */
+    static boolean consumeAck(Player player) {
+        boolean found = false;
+        for (var value : List.copyOf(player.getMetadata(ACK_KEY))) {
+            found = true;
+            if (value.getOwningPlugin() != null) player.removeMetadata(ACK_KEY, value.getOwningPlugin());
+        }
+        return found;
     }
 
     /** A game with an NPC never starts on one click: the confirm menu says who plays what first. */

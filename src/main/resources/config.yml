@@ -169,6 +169,9 @@ npc:
       story: 1
       quest: 8
       polite-option: 1
+      # 2026-12-14: награда за небесную игру метеоролога (LoveEssential зовёт /lovecontractsadmin relate). 4 очка: игра платная и идёт
+      # раз в 20 минут, поэтому это заметно больше беседы (1), но дневной потолок (daily-cap) всё равно держит накрутку.
+      meteorologist-game: 4
 
   # 2026-11-29: пустых строк между репликой NPC и кнопками окна. Окно всегда по центру экрана, прижать кнопки к низу
   # нельзя, поэтому текст растягивается. 8: кнопки уходят на середину экрана (6 владельцу было мало, просил ещё два ряда; были прямо
@@ -326,6 +329,10 @@ npc-actors:
   carriage:
     tag-key: "carriage-role"
     tag-value: "carriage"
+  # 2026-12-14: астролог переименован в метеоролога; LoveEssential переписывает метку при старте, старый актёр astrologer оставлен для серверов до этого.
+  meteorologist:
+    tag-key: "calamity-role"
+    tag-value: "meteorologist"
   astrologer:
     tag-key: "calamity-role"
     tag-value: "astrologer"

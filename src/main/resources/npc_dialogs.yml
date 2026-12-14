@@ -938,7 +938,7 @@ npcs:
           - "Есть у меня бутылка, которую я не продам. Но с тобой разделю."
           - "Не спеши, приходи вечером."
   # 2026-12-12: возничий (LoveEssential, метка tag.carriage-role выставляется при /lea carriage npc bind) и астролог (метка
-  # tag.calamity-role=astrologer). «Основное занятие» повторяет обычный клик: у возничего это меню маршрутов, у астролога - наблюдение за небом.
+  # tag.calamity-role=meteorologist, старая метка astrologer тоже читается; 2026-12-14: астролог переименован в метеоролога, id записи остался astrologer, иначе тайна chatterbox ждала бы две записи). «Основное занятие» повторяет обычный клик: у возничего это меню маршрутов, у астролога - наблюдение за небом.
   carriage:
     key: "@tag:carriage-role=carriage"
     sound: ENTITY_HORSE_AMBIENT
@@ -979,13 +979,43 @@ npcs:
           - "Для тебя у меня всегда есть место на облучке. Не по тарифу, а по дружбе."
           - "Но билет всё равно купи, мало ли что скажет хозяин."
   astrologer:
-    key: "@tag:calamity-role=astrologer"
+    key: "@tag:calamity-role=meteorologist|@tag:calamity-role=astrologer"
     sound: BLOCK_AMETHYST_BLOCK_CHIME
     sound-pitch: 1.0
     main: function
     main-label: "Понаблюдать за небом"
     game: CHESS
     game-label: "Сыграем в шахматы"
+    # 2026-12-14: кнопки метеоролога. «Послушать небо» платная: метеоролог называет район ближайшего ещё не найденного тихого события
+    # и на сутки открывает небесные игры. «Сыграть» запускает игру (ночью телескоп или звёзды, днём прибор или три точки), её награда -
+    # точный прогноз и очки отношений. Печать ритуала выдаётся один раз за всё время, только на высшей ступени («Друг»), общий ключ once.
+    # ack: true - команда сама подтверждает успех (метка calamity_cmd_ok на игроке), без подтверждения цена возвращается, а строка одноразовой выдачи снимается:
+    # консольная команда, отказавшая по существу, всё равно «найдена». Цена в формате монет LoveCore (10i = десять железных); подпись кнопки с ценой пишет владелец, код её не добавляет.
+    actions:
+      - id: sky
+        ack: true
+        label: "Послушать небо (10i)"
+        price: "10i"
+        command: "calamity meteorologist paid %player%"
+      - id: sky-game
+        label: "Сыграть в небесные игры"
+        command: "calamity meteorologist game %player%"
+      - id: seal-meteor
+        ack: true
+        label: "Попросить печать метеорита"
+        tier: CLOSE
+        once: meteorologist-seal
+        once-say: "Печать у тебя уже была. Я не вручаю второй."
+        say: "Береги её. Она зовёт то, что лучше не будить."
+        command: "calamity ritual give %player% meteor"
+      - id: seal-rift
+        ack: true
+        label: "Попросить печать трещины"
+        tier: CLOSE
+        once: meteorologist-seal
+        once-say: "Печать у тебя уже была. Я не вручаю второй."
+        say: "Береги её. Она зовёт то, что лучше не будить."
+        command: "calamity ritual give %player% rift"
     greetings:
       - "Звёзды сегодня говорят тихо. Подойди, послушаем вместе."
       - "А, ты вовремя. Небо сегодня особенно ясное."
