@@ -512,6 +512,11 @@ public class NpcQuestManager implements Listener {
         return key == null ? List.of() : questMap.values().stream().filter(q -> matches(q.getNpcKey(), key)).toList();
     }
 
+    /** The NPC key of an actor from {@code npc-actors} (null when no such NPC is in the world now). */
+    public String actorKey(String actor) {
+        return actor == null || actor.isBlank() ? null : resolveKey("@actor:" + actor);
+    }
+
     private String resolveKey(String key) {
         if (key != null && key.startsWith("@actor:")) {
             var actor = plugin.getConfig().getConfigurationSection("npc-actors." + key.substring(7));

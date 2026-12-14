@@ -103,6 +103,9 @@ public final class NpcRelations implements Listener {
         }
     }
 
+    /** Gains of reasons that older config.yml files do not have yet; the shipped config.yml carries the same numbers. */
+    static final java.util.Map<String, Integer> DEFAULT_GAINS = java.util.Map.of("meteorologist-game", 4);
+
     public int points(UUID player, String npcKey) {
         var rows = cache.get(player);
         var row = rows == null || npcKey == null ? null : rows.get(npcKey);
@@ -139,7 +142,8 @@ public final class NpcRelations implements Listener {
                 && org.bukkit.Bukkit.isPrimaryThread()) {
             me.lovelace.lovecontracts.integration.SecretsBridge.discover(player, "old_friend");
         }
-        int base = plugin.getConfig().getInt("npc.relations.gains." + reason, 0);
+        // An explicit default hides the jar defaults of a live config that lacks the key, so reasons added by an update are listed in code.
+        int base = plugin.getConfig().getInt("npc.relations.gains." + reason, DEFAULT_GAINS.getOrDefault(reason, 0));
         int amount = NpcAffinity.gain(base, mood(uuid));
         if (amount <= 0) return 0;
         var after = NpcAffinity.apply(before, today, amount, Math.max(1, plugin.getConfig().getInt("npc.relations.daily-cap", 8)));
