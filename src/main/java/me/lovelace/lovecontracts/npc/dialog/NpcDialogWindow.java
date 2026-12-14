@@ -120,7 +120,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
     }
 
     /**
-     * The same buttons with the relationship extras: {@code talkLabel} words the talk button differently each time,
+     * The same buttons with the relationship extras: {@code talkLabel} words the talk button by closeness tier (fixed, not random),
      * and a story button appears once the NPC knows the player well enough (greyed while it has nothing new to tell).
      */
     public static List<Option> options(NpcDialogs.Entry entry, NpcDialogs.Labels labels, List<QuestLine> quests,
@@ -366,7 +366,10 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
 
     /** Forgets the talk timers of a player who left. */
     public void forget(java.util.UUID player) {
-        smallTalkUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
+        // The "already talked" pause survives a relog (2026-12-14): leaving and coming back must not hand out a second talk.
+        // Only entries that have already run out are dropped, so the map does not grow with every visitor.
+        long now = System.currentTimeMillis();
+        smallTalkUntil.entrySet().removeIf(e -> e.getKey().startsWith(player + ":") && e.getValue() <= now);
         storyUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
         heardStories.keySet().removeIf(k -> k.startsWith(player + ":"));
         rumorUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
@@ -402,7 +405,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         boolean storyOffered = tier.atLeast(me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.ACQUAINTANCE)
                 && (!flavor.stories().isEmpty() || !flavor.rumors().isEmpty());
         List<Option> options = options(entry, dialogs.labels(), quests.size() > 3 ? quests.subList(0, 3) : quests, gamesAvailable(),
-                smallTalkReady(player, entry), dialogs.pick(player.getUniqueId(), entry, "talk-label", flavor.talkLabels()),
+                smallTalkReady(player, entry), NpcDialogs.talkLabelFor(flavor.talkLabels(), tier),
                 storyOffered, storyReady(player, npc),
                 plugin.getNpcQuestManager().personalOffers(player, npc, tier).stream().limit(2).toList(),
                 tier.atLeast(dialogs.gameTier(entry)) ? "" : dialogs.gameTier(entry).label());
