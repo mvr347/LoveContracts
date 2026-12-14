@@ -28,6 +28,8 @@ import java.util.logging.Level;
  */
 public final class NpcRelations implements Listener {
     private static final MiniMessage MM = MiniMessage.miniMessage();
+    /** Days without a gain with one NPC after which meeting it again opens the "old friend" secret. */
+    private static final int LONG_ABSENCE_DAYS = 30;
 
     private final LoveContracts plugin;
     private final LoveCoreBridge bridge = new LoveCoreBridge();
@@ -130,11 +132,16 @@ public final class NpcRelations implements Listener {
         // load finished, or after the player left, is dropped instead of overwriting the stored points with a smaller value.
         var rows = cache.get(uuid);
         if (rows == null || !player.isOnline()) return 0;
+        long today = LocalDate.now(ZoneOffset.UTC).toEpochDay();
+        var before = rows.getOrDefault(npcKey, NpcAffinity.Row.EMPTY);
+        // Secret: coming back to an NPC that already knew the player after a month away (checked before the gain moves the day).
+        if ("small-talk".equals(reason) && before.points() > 0 && before.day() >= 0 && today - before.day() >= LONG_ABSENCE_DAYS
+                && org.bukkit.Bukkit.isPrimaryThread()) {
+            me.lovelace.lovecontracts.integration.SecretsBridge.discover(player, "old_friend");
+        }
         int base = plugin.getConfig().getInt("npc.relations.gains." + reason, 0);
         int amount = NpcAffinity.gain(base, mood(uuid));
         if (amount <= 0) return 0;
-        long today = LocalDate.now(ZoneOffset.UTC).toEpochDay();
-        var before = rows.getOrDefault(npcKey, NpcAffinity.Row.EMPTY);
         var after = NpcAffinity.apply(before, today, amount, Math.max(1, plugin.getConfig().getInt("npc.relations.daily-cap", 8)));
         int added = after.points() - before.points();
         if (added <= 0) return 0;

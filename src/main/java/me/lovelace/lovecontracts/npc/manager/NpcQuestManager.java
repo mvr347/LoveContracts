@@ -1575,6 +1575,7 @@ public class NpcQuestManager implements Listener {
                     if (activePlayerQuests.containsKey(uuid)) onlineState.remove(quest.getId());
                     if (completed.containsKey(uuid)) completed.get(uuid).put(quest.getId(), now);
                     registerCompletion(uuid);
+                    midnightHunt(player, quest);
                     warmUp(player, quest, "quest");
                     var contract = new me.lovelace.lovecontracts.model.Contract(quest.getId(), quest.getDisplayName(), "", quest.getTier(),
                             me.lovelace.lovecontracts.model.ContractType.REPEATING, -1, 1, 1, 1440, false, true, quest.getRewards(), List.of());
@@ -1594,6 +1595,16 @@ public class NpcQuestManager implements Listener {
                 if (player.isOnline()) plugin.getContractBoard().refresh(player);
             });
         });
+    }
+
+    /**
+     * Secret: a hunter's quest handed in at in-game midnight (world time 18000). The window is two real seconds because the
+     * hand-in is confirmed by an asynchronous database write a few ticks after the click.
+     */
+    private void midnightHunt(Player player, NpcQuest quest) {
+        if (!player.isOnline() || !"@actor:hunter".equalsIgnoreCase(quest.getNpcKey())) return;
+        long time = player.getWorld().getTime();
+        if (time >= 18000 && time < 18040) me.lovelace.lovecontracts.integration.SecretsBridge.discover(player, "midnight_hunt");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

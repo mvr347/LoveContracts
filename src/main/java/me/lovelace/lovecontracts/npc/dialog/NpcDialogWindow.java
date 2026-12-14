@@ -360,8 +360,25 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         if (line.isBlank()) return;
         voice(player, entry);
         if (relations != null) relations.award(player, npc.key(), plainName(npc, entry), "small-talk");
+        chatterbox(player, entry);
         String name = npc.name() != null && !npc.name().isBlank() ? MM.escapeTags(MM.stripTags(npc.name())) : entry.id();
         player.sendMessage(MM.deserialize("<gold>[" + name + "]</gold> <dark_gray>>></dark_gray> <gray>" + MM.escapeTags(line) + "</gray>"));
+    }
+
+    /** Dialog entries each player has talked to today, with the day they belong to (the server's local date). */
+    private record DayTalks(java.time.LocalDate day, java.util.Set<String> entries) { }
+
+    private final java.util.Map<java.util.UUID, DayTalks> talkedToday = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Secret: every kind of NPC that has a dialog was asked "how are you?" within one day (at least three kinds exist). */
+    private void chatterbox(Player player, NpcDialogs.Entry entry) {
+        var today = java.time.LocalDate.now();
+        var talks = talkedToday.compute(player.getUniqueId(),
+                (id, old) -> old == null || !old.day().equals(today) ? new DayTalks(today, java.util.concurrent.ConcurrentHashMap.newKeySet()) : old);
+        talks.entries().add(entry.id());
+        var all = dialogs.entries();
+        if (all.size() >= 3 && all.stream().allMatch(e -> talks.entries().contains(e.id())))
+            me.lovelace.lovecontracts.integration.SecretsBridge.discover(player, "chatterbox");
     }
 
     /** Forgets the talk timers of a player who left. */
@@ -370,6 +387,8 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         // Only entries that have already run out are dropped, so the map does not grow with every visitor.
         long now = System.currentTimeMillis();
         smallTalkUntil.entrySet().removeIf(e -> e.getKey().startsWith(player + ":") && e.getValue() <= now);
+        // Today's talks stay (a relog must not reset the day); a record of an earlier day is dropped.
+        talkedToday.computeIfPresent(player, (id, talks) -> talks.day().equals(java.time.LocalDate.now()) ? talks : null);
         storyUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
         heardStories.keySet().removeIf(k -> k.startsWith(player + ":"));
         rumorUntil.keySet().removeIf(k -> k.startsWith(player + ":"));
