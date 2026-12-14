@@ -129,7 +129,7 @@ class NpcDialogsTest {
         var dialogs = bundled();
         var entry = dialogs.entries().stream().filter(e -> e.id().equals("contractor")).findFirst().orElseThrow();
         var flavor = dialogs.flavorOf(entry);
-        assertTrue(flavor.talkLabels().size() >= 6, "several wordings of the talk button");
+        assertEquals(4, flavor.talkLabels().size(), "one wording of the talk button per closeness tier");
         assertTrue(flavor.rumors().size() >= 10);
         assertTrue(flavor.friendTalk().size() >= 8);
         var tiers = new HashSet<>();
@@ -151,7 +151,7 @@ class NpcDialogsTest {
         var flavor = dialogs.flavorOf(hunter);
         assertEquals(3, flavor.stories().size(), "stories come from the bundled file");
         assertTrue(flavor.rumors().contains("Только мой слух"));
-        assertTrue(flavor.talkLabels().size() >= 6, "the common wordings come from the bundled file");
+        assertEquals(4, flavor.talkLabels().size(), "the common wordings come from the bundled file");
     }
 
     @Test
@@ -195,5 +195,18 @@ class NpcDialogsTest {
         assertEquals("@tag:loveshops_type=wanderer", news.unlessKnows());
         var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();
         assertTrue(dialogs.rumorLabel(hunter).isBlank(), "only the herald spreads rumors");
+    }
+
+    @Test
+    void talkButtonWordingDependsOnTierAndNeverChangesBetweenOpenings() {
+        var tiers = me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier.values();
+        List<String> labels = List.of("Как дела?", "Что нового?", "Как жизнь?", "Давно не виделись");
+        for (int i = 0; i < tiers.length; i++) {
+            String first = NpcDialogs.talkLabelFor(labels, tiers[i]);
+            for (int again = 0; again < 20; again++) assertEquals(first, NpcDialogs.talkLabelFor(labels, tiers[i]));
+            assertEquals(labels.get(i), first);
+        }
+        assertEquals("Как дела?", NpcDialogs.talkLabelFor(List.of("Как дела?"), tiers[tiers.length - 1]), "a short list repeats its last line");
+        assertEquals("", NpcDialogs.talkLabelFor(List.of(), tiers[0]));
     }
 }

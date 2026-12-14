@@ -268,6 +268,16 @@ public final class NpcDialogs {
         return s == null ? fallback : s.getString(key, fallback);
     }
 
+    /**
+     * The words of the talk button for a closeness tier: the list is read in tier order (stranger, acquaintance, friend, close
+     * friend), a shorter list repeats its last entry. Fixed per tier on purpose (owner, 2026-12-14): picking at random made the
+     * button change its text on every opening of the window, which read as the NPC "not remembering" the player.
+     */
+    public static String talkLabelFor(List<String> labels, me.lovelace.lovecontracts.npc.relation.NpcAffinity.Tier tier) {
+        if (labels == null || labels.isEmpty()) return "";
+        return labels.get(Math.min(tier.ordinal(), labels.size() - 1));
+    }
+
     /** The hello lines of an NPC (its own, or the common ones). */
     public List<String> helloOf(Entry entry) {
         return entry.hello().isEmpty() ? commonHello : entry.hello();
