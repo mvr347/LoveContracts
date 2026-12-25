@@ -131,7 +131,9 @@ public final class CoinFormat {
 
     /** Подставляет шрифтовые символы вместо {@code %img_*%} (и только их), легаси-коды в результате вырезает. */
     public static String resolveGlyphs(Player player, String mm) {
-        if (mm == null || mm.indexOf("%img_") < 0) return mm;
+        if (mm == null) return mm;
+        mm = OwnContent.glyphs(mm); // no PlaceholderAPI needed
+        if (mm.indexOf("%img_") < 0) return mm;
         return GLYPH.matcher(mm).replaceAll(r -> {
             String raw = r.group();
             String out = applyPlaceholders(player, raw);
