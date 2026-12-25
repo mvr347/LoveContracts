@@ -292,7 +292,7 @@ database:
 mvn clean package
 ```
 
-Java 21, Paper 1.21.4+. Использует HikariCP + SQLite (шейдится в jar), Caffeine для кэша (зарезервировано под будущее использование).
+Java 25, Paper 26.3+. Использует HikariCP + SQLite (шейдится в jar), Caffeine для кэша (зарезервировано под будущее использование).
 
 ## Зависимости
 

@@ -3,7 +3,7 @@ version: '${project.version}'
 main: me.lovelace.lovecontracts.LoveContracts
 api-version: '26.3'
 authors: [mvr347, LoveLACE]
-description: Daily contract system (Witcher 3 style) for Paper 1.21
+description: Daily contract system (Witcher 3 style) for Paper 26.3+
 website: https://github.com/mvr347/LoveContracts
 depend: [LoveCore, LoveEssential]
 softdepend: [PlaceholderAPI, ItemsAdder]
