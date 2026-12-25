@@ -47,6 +47,7 @@ public final class ConfirmMenuLayout {
     /** The invisible item, or null when ItemsAdder is absent or does not know it. */
     @Nullable
     private static ItemStack invisibleItem() {
+        if (me.lovelace.lovecontracts.util.OwnContent.active()) return me.lovelace.lovecontracts.util.OwnContent.item(INVISIBLE_ITEM);
         if (!Bukkit.getPluginManager().isPluginEnabled("ItemsAdder")) return null;
         for (String candidate : new String[]{"dev.beer.itemsadder.api.CustomStack", "beer.devs.itemsadder.api.CustomStack",
                 "dev.lone.itemsadder.api.CustomStack"}) {
@@ -70,6 +71,9 @@ public final class ConfirmMenuLayout {
      * would have no background and no visible labels, so the visible 9-slot window must be kept.
      */
     public static boolean available(Player viewer) {
+        if (me.lovelace.lovecontracts.util.OwnContent.active()) {
+            return invisibleItem() != null && backgroundResolved(me.lovelace.lovecontracts.util.OwnContent.glyphs(TITLE));
+        }
         if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI") || invisibleItem() == null) return false;
         return backgroundResolved(PlaceholderAPI.setPlaceholders(viewer, TITLE));
     }
@@ -80,7 +84,9 @@ public final class ConfirmMenuLayout {
     }
 
     public static Component title(Player viewer) {
-        return LegacyComponentSerializer.legacyAmpersand().deserialize(PlaceholderAPI.setPlaceholders(viewer, TITLE));
+        String title = me.lovelace.lovecontracts.util.OwnContent.active()
+                ? me.lovelace.lovecontracts.util.OwnContent.glyphs(TITLE) : PlaceholderAPI.setPlaceholders(viewer, TITLE);
+        return LegacyComponentSerializer.legacyAmpersand().deserialize(title);
     }
 
     /** The invisible item with a name and lore, or null when ItemsAdder does not know it. */
