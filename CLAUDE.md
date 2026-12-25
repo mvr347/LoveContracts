@@ -71,3 +71,6 @@
   на игроке только при успехе (`NpcDialogWindow#consumeAck`); без неё цена возвращается, а строка одноразовой выдачи снимается. Монеты и одноразовые выдачи без `ack` не добавлять.
 - **`getInt(path, 0)` не читает умолчания из jar.** Причина отношений `meteorologist-game` в живом config.yml отсутствует, и `award` дал бы 0: числа причин, добавленных обновлением, держит `NpcRelations.DEFAULT_GAINS` (тест сверяет с поставляемым файлом).
 
+
+- **Coin glyphs must go through `OwnContent.glyphs` before the PlaceholderAPI check (2026-12-25).** `CoinFormat.resolveGlyphs` still relied on PlaceholderAPI, so without it prices showed raw
+  `%img_…%` although the content module has the image. When a plugin moves to another content source, check every place that resolves `%img_`.
