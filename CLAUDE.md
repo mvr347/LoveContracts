@@ -76,3 +76,5 @@
   `%img_…%` although the content module has the image. When a plugin moves to another content source, check every place that resolves `%img_`.
 
 - **Мёртвая текстура головы = обычный Стив (2026-12-29).** В `config.yml` у `failed`, `easy`, `hard` лежали испорченные строки (буквы вне hex). Проверять `love.py heads` (без сети ловит битый base64 и хеш не той длины, с сетью и 404).
+
+- **Хеш правильной длины всё равно может не существовать (2026-12-29).** textures.minecraft.net отвечал 404 ещё на ~80 значений, и в игре это голова Стива. Новую текстуру брать только после `love.py heads` с сетью (каждая должна отвечать 200); старый yml на живом сервере перекрывает значение из jar и правится отдельно.
