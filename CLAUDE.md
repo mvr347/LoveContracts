@@ -74,3 +74,5 @@
 
 - **Coin glyphs must go through `OwnContent.glyphs` before the PlaceholderAPI check (2026-12-25).** `CoinFormat.resolveGlyphs` still relied on PlaceholderAPI, so without it prices showed raw
   `%img_…%` although the content module has the image. When a plugin moves to another content source, check every place that resolves `%img_`.
+
+- **Мёртвая текстура головы = обычный Стив (2026-12-29).** В `config.yml` у `failed`, `easy`, `hard` лежали испорченные строки (буквы вне hex). Проверять `love.py heads` (без сети ловит битый base64 и хеш не той длины, с сетью и 404).
