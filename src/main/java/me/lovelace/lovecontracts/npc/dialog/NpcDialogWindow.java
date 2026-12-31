@@ -1,5 +1,7 @@
 package me.lovelace.lovecontracts.npc.dialog;
 
+import me.lovelace.lovecontracts.util.NpcTax;
+import me.lovelace.lovecontracts.util.CoinFormat;
 import dev.lovelace.lovecore.api.npc.NpcHandle;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -450,7 +452,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
             int at = Math.max(0, withActions.size() - 1);
             for (var custom : customActions) {
                 withActions.add(at++, tier.atLeast(custom.tier())
-                        ? new Option(Kind.ACTION, custom.label(), custom.id())
+                        ? new Option(Kind.ACTION, custom.label() + taxNote(player, custom), custom.id())
                         : new Option(Kind.ACTION, custom.label() + " (с уровня «" + custom.tier().label() + "»)", DONE));
             }
             options = withActions;
@@ -559,6 +561,20 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
         }
     }
 
+    /** The label is written by the owner with the base price; the tax on top is added here, so the button does not lie. */
+    private static String taxNote(Player player, NpcDialogs.Action action) {
+        var economy = dev.lovelace.lovecore.api.LoveCore.service(dev.lovelace.lovecore.api.economy.LoveEconomy.class).orElse(null);
+        if (economy == null || action.price().isBlank()) return "";
+        try {
+            long base = Math.max(0L, economy.parse(action.price()));
+            long taxed = NpcTax.apply(player.getUniqueId(), base);
+            // the label is shown as plain text: drop the MiniMessage colour tags of the coin format
+            return taxed == base ? "" : " · с налогом " + CoinFormat.format(economy, taxed).replaceAll("<[^>]+>", "");
+        } catch (RuntimeException unreadable) {
+            return ""; // runAction logs the bad price when the button is clicked
+        }
+    }
+
     /**
      * Charges the price (real coins: bypass does not lift it), runs the console command and tells the answer. A command that
      * did not run gives the coins back. Main thread; false means nothing was handed out.
@@ -572,7 +588,7 @@ public final class NpcDialogWindow implements org.bukkit.event.Listener {
                 return false;
             }
             try {
-                price = Math.max(0L, economy.parse(action.price()));
+                price = NpcTax.apply(player.getUniqueId(), Math.max(0L, economy.parse(action.price())));
             } catch (RuntimeException unreadable) {
                 plugin.getLogger().warning("NPC dialog action " + action.id() + ": price '" + action.price() + "' is not readable");
                 return false;
