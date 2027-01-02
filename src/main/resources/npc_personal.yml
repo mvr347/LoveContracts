@@ -10,7 +10,7 @@
 # Гемы и рецепты выданы ТОЛЬКО одноразовым личным цепочкам: повторяемые поручения дали бы их фермой. data-version поднят (сейчас 3; 2026-12-14: версия 5 - астролог стал метеорологом, цепочка перенацелена на @actor:meteorologist),
 # чтобы серверы получили новые цепочки (2026-12-12: версия 4 - охота на обычных зверей, бестиарий переехал в неё; старый файл сохраняется копией, см. LoveContracts#syncDataFile).
 # ============================================================
-data-version: 5
+data-version: 6
 
 npc_quests:
   personal_hunter_wolf:
@@ -65,6 +65,8 @@ npc_quests:
             - {text: "Передать", action: COMPLETE_STEP}
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
+      items:
+        CRIMSON_FUNGUS: 8
       money: 260
       gems:
         vita: 1
@@ -121,6 +123,9 @@ npc_quests:
             - {text: "Сообщить", action: COMPLETE_STEP}
             - {text: "Позже", action: CLOSE}
     rewards:
+      items:
+        NETHER_WART: 16
+        SOUL_SAND: 16
       money: 240
       gems:
         ceres: 1
@@ -183,6 +188,8 @@ npc_quests:
             - {text: "Передать совет", action: COMPLETE_STEP}
             - {text: "Позже", action: CLOSE}
     rewards:
+      items:
+        QUARTZ: 32
       money: 300
       gems:
         domain: 1
@@ -242,6 +249,8 @@ npc_quests:
             - {text: "Доложить", action: COMPLETE_STEP}
             - {text: "Позже", action: CLOSE}
     rewards:
+      items:
+        GLOWSTONE_DUST: 16
       money: 200
       gems:
         demos: 1
@@ -304,6 +313,8 @@ npc_quests:
             - {text: "Рассказать", action: COMPLETE_STEP}
             - {text: "Позже", action: CLOSE}
     rewards:
+      items:
+        NETHERITE_UPGRADE_SMITHING_TEMPLATE: 1
       money: 280
 
   # Особый квест трактирщика (2026-12-10): рецепт эликсира подъёма. Раньше его продавал сам трактирщик; теперь его учат
@@ -372,6 +383,9 @@ npc_quests:
             - {text: "Передать", action: COMPLETE_STEP}
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
+      items:
+        BLAZE_POWDER: 8
+        GHAST_TEAR: 2
       money: 120
       unlock-recipe: revive_elixir
 
@@ -441,6 +455,9 @@ npc_quests:
             - {text: "Передать", action: COMPLETE_STEP}
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
+      items:
+        MAGMA_CREAM: 8
+        CHORUS_FRUIT: 8
       money: 140
       unlock-recipe: adaptation_elixir
 
@@ -489,6 +506,9 @@ npc_quests:
             - {text: "Рассказать", action: COMPLETE_STEP}
             - {text: "Позже", action: CLOSE}
     rewards:
+      items:
+        BLAZE_ROD: 6
+        WITHER_ROSE: 2
       money: 160
 
   # Охота на обычных зверей (владелец, 2026-12-12): пять этапов - корова, свинья, овца, курица, кролик, затем возвращение к охотнику.
@@ -628,6 +648,8 @@ npc_quests:
             - {text: "Рассказать", action: COMPLETE_STEP}
             - {text: "Позже", action: CLOSE}
     rewards:
+      items:
+        DRAGON_BREATH: 4
       money: 520
       gems:
         ceres: 1
