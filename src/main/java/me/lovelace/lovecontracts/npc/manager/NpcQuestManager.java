@@ -86,6 +86,8 @@ public class NpcQuestManager implements Listener {
     private final Map<UUID, UUID> sessions = new HashMap<>();
     private final Set<String> pending = new HashSet<>();
     private final Map<String,String> completionAchievements = new HashMap<>(), requiredAchievements = new HashMap<>();
+    /** Chain id -> chain that must be finished first ({@code requires-completed}). */
+    private final Map<String,String> requiredChains = new HashMap<>();
     private final Set<String> convertedTemplates = new HashSet<>();
     private final Map<String, me.lovelace.lovecontracts.model.ContractRequirement> requirements = new HashMap<>();
     private final java.util.concurrent.ExecutorService writer = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -157,7 +159,7 @@ public class NpcQuestManager implements Listener {
 
     public void loadFromConfig() {
         questMap.clear();
-        completionAchievements.clear(); requiredAchievements.clear();
+        completionAchievements.clear(); requiredAchievements.clear(); requiredChains.clear();
         convertedTemplates.clear();
         requirements.clear();
         builderIds.clear();
@@ -303,6 +305,8 @@ public class NpcQuestManager implements Listener {
         String completed=section.getString("completion-achievement"), required=section.getString("requires-achievement");
         if(completed!=null&&!completed.isBlank())completionAchievements.put(id,completed);
         if(required!=null&&!required.isBlank())requiredAchievements.put(id,required);
+        String before=section.getString("requires-completed");
+        if(before!=null&&!before.isBlank())requiredChains.put(id,before.trim());
     }
 
     /**
@@ -641,6 +645,7 @@ public class NpcQuestManager implements Listener {
         if (questMap.get(quest.getId()) != quest || plugin.getContractManager().isContractsDisabled(player)) return false;
         if (!me.lovelace.lovecontracts.service.ContractAchievementRewards.allowed(player.getUniqueId(), requiredAchievements.get(quest.getId()))) return false;
         Map<String, Long> history = completed.get(player.getUniqueId());
+        if (!NpcQuestPolicy.prerequisiteMet(requiredChains.get(quest.getId()), history)) return false;
         var requirement = requirements.get(quest.getId());
         if (requirement != null && !requirement.isMet(player, plugin.getContractManager().getCompletedContractsCount(player.getUniqueId()))) return false;
         return NpcQuestPolicy.available(history != null, state(player, quest) != null,
@@ -1053,7 +1058,8 @@ public class NpcQuestManager implements Listener {
             return new ChainView(quest, ChainStatus.LOCKED, 0, 0, 0, LockReason.ACHIEVEMENT);
         }
         var requirement = requirements.get(quest.getId());
-        if (requirement != null && !requirement.isMet(player, plugin.getContractManager().getCompletedContractsCount(player.getUniqueId()))) {
+        if (!NpcQuestPolicy.prerequisiteMet(requiredChains.get(quest.getId()), history)
+                || requirement != null && !requirement.isMet(player, plugin.getContractManager().getCompletedContractsCount(player.getUniqueId()))) {
             return new ChainView(quest, ChainStatus.LOCKED, 0, 0, 0, LockReason.REQUIREMENTS);
         }
         Long last = history.get(quest.getId());
