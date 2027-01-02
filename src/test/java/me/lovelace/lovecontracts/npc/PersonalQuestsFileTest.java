@@ -39,6 +39,20 @@ class PersonalQuestsFileTest {
     }
 
     @Test
+    void theElixirIsGivenBeforeItsRecipeIsTaught() {
+        var quests = bundled("npc_personal.yml").getConfigurationSection("npc_quests");
+        for (String kind : new String[] {"revive", "adaptation"}) {
+            var sample = quests.getConfigurationSection("personal_innkeeper_" + kind + "_sample");
+            var recipe = quests.getConfigurationSection("personal_innkeeper_" + kind);
+            assertNotNull(sample, kind);
+            assertEquals("personal_innkeeper_" + kind + "_sample", recipe.getString("requires-completed"));
+            assertTrue(sample.getStringList("rewards.commands").get(0).contains("givebeverage %player% " + kind + "_elixir"));
+            assertFalse(sample.contains("rewards.unlock-recipe"), "the first chain gives the drink only");
+            assertEquals(kind + "_elixir", recipe.getString("rewards.unlock-recipe"));
+        }
+    }
+
+    @Test
     void personalOffersShowAsButtonsAndAreGreyedWhileAnotherQuestRuns() {
         var dialogs = NpcDialogs.load(bundled("npc_dialogs.yml"));
         var hunter = dialogs.entries().stream().filter(e -> e.id().equals("hunter")).findFirst().orElseThrow();

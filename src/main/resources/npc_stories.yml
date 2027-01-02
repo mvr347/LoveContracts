@@ -2,7 +2,8 @@
 # 2026-11-22: Единый пул поручений (45 квестов: 20 лёгких, 15 средних, 10 сложных).
 # Без Незера и Энда. Используются постоянные NPC сервера (@contractor, @brew:*, @actor:*).
 # ============================================
-data-version: 2
+# 2027-01-02 (владелец): к монетам добавлены предметы по сложности; поручения повторяются, поэтому редкого здесь нет.
+data-version: 3
 
 npc_quests:
   easy_bread:
@@ -40,6 +41,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 80
+      items: {COOKED_BEEF: 8}
 
   easy_coal:
     enabled: true
@@ -76,6 +78,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 100
+      items: {ARROW: 16}
 
   easy_cod:
     enabled: true
@@ -112,6 +115,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 90
+      items: {COOKED_PORKCHOP: 8}
 
   easy_cobblestone:
     enabled: true
@@ -148,6 +152,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 70
+      items: {TORCH: 16}
 
   easy_oak_log:
     enabled: true
@@ -184,6 +189,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 95
+      items: {IRON_INGOT: 3}
 
   easy_wheat:
     enabled: true
@@ -220,6 +226,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 85
+      items: {EXPERIENCE_BOTTLE: 4}
 
   easy_apple:
     enabled: true
@@ -256,6 +263,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 110
+      items: {COOKED_BEEF: 8}
 
   easy_leather:
     enabled: true
@@ -292,6 +300,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 115
+      items: {ARROW: 16}
 
   easy_wool:
     enabled: true
@@ -328,6 +337,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 90
+      items: {COOKED_PORKCHOP: 8}
 
   easy_torches:
     enabled: true
@@ -364,6 +374,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 75
+      items: {TORCH: 16}
 
   easy_iron:
     enabled: true
@@ -400,6 +411,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 130
+      items: {IRON_INGOT: 3}
 
   easy_carrot:
     enabled: true
@@ -436,6 +448,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 80
+      items: {EXPERIENCE_BOTTLE: 4}
 
   easy_potato:
     enabled: true
@@ -472,6 +485,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 95
+      items: {COOKED_BEEF: 8}
 
   easy_beef:
     enabled: true
@@ -508,6 +522,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 120
+      items: {ARROW: 16}
 
   easy_paper:
     enabled: true
@@ -544,6 +559,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 85
+      items: {COOKED_PORKCHOP: 8}
 
   easy_arrows:
     enabled: true
@@ -580,6 +596,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 100
+      items: {TORCH: 16}
 
   easy_glass:
     enabled: true
@@ -616,6 +633,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 95
+      items: {IRON_INGOT: 3}
 
   easy_hunt_zombies:
     enabled: true
@@ -643,6 +661,7 @@ npc_quests:
         description: "Победите 12 зомби"
     rewards:
       money: 120
+      items: {EXPERIENCE_BOTTLE: 4}
 
   easy_mine_iron:
     enabled: true
@@ -670,6 +689,7 @@ npc_quests:
         description: "Добудьте 16 железной руды"
     rewards:
       money: 140
+      items: {COOKED_BEEF: 8}
 
   easy_saloon_fish:
     enabled: true
@@ -696,6 +716,7 @@ npc_quests:
         description: "Поймайте 8 рыб"
     rewards:
       money: 110
+      items: {ARROW: 16}
 
   med_tavern_bread:
     enabled: true
@@ -756,6 +777,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 170
+      items: {IRON_INGOT: 8}
 
   med_smith_tools:
     enabled: true
@@ -802,6 +824,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 190
+      items: {GOLD_INGOT: 6}
 
   med_hunter_bows:
     enabled: true
@@ -848,6 +871,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 185
+      items: {EXPERIENCE_BOTTLE: 8}
 
   med_bank_ledgers:
     enabled: true
@@ -901,6 +925,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 165
+      items: {LAPIS_LAZULI: 12}
 
   med_herald_posters:
     enabled: true
@@ -953,6 +978,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 160
+      items: {GOLDEN_CARROT: 8}
 
   med_feudal_feast:
     enabled: true
@@ -1004,6 +1030,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 180
+      items: {REDSTONE: 16}
 
   med_duel_spiders:
     enabled: true
@@ -1055,6 +1082,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 175
+      items: {EMERALD: 4}
 
   med_craft_lanterns:
     enabled: true
@@ -1101,6 +1129,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 195
+      items: {IRON_INGOT: 8}
 
   med_commissioner_crates:
     enabled: true
@@ -1152,6 +1181,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 165
+      items: {GOLD_INGOT: 6}
 
   med_guild_shields:
     enabled: true
@@ -1204,6 +1234,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 185
+      items: {EXPERIENCE_BOTTLE: 8}
 
   med_hunter_powder:
     enabled: true
@@ -1255,6 +1286,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 200
+      items: {LAPIS_LAZULI: 12}
 
   med_tavern_barrels:
     enabled: true
@@ -1306,6 +1338,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 175
+      items: {GOLDEN_CARROT: 8}
 
   med_feudal_mason:
     enabled: true
@@ -1351,6 +1384,7 @@ npc_quests:
             - {text: "Ещё собираю", action: CLOSE}
     rewards:
       money: 190
+      items: {REDSTONE: 16}
 
   med_bank_gold:
     enabled: true
@@ -1407,6 +1441,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 210
+      items: {EMERALD: 4}
 
   med_herald_banners:
     enabled: true
@@ -1458,6 +1493,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 170
+      items: {IRON_INGOT: 8}
 
   hard_trade_caravan:
     enabled: true
@@ -1555,6 +1591,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      items: {DIAMOND: 3}
 
   hard_border_watch:
     enabled: true
@@ -1641,6 +1678,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      items: {EMERALD: 8}
 
   hard_feudal_charter:
     enabled: true
@@ -1730,6 +1768,7 @@ npc_quests:
                 - "<yellow>Феодал:</yellow> Ты достоин уважения, мой друг."
     rewards:
       money: 235
+      items: {GOLDEN_APPLE: 2}
 
   hard_duelist_tournament:
     enabled: true
@@ -1809,6 +1848,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      items: {DIAMOND: 2, EXPERIENCE_BOTTLE: 8}
 
   hard_harvest_crisis:
     enabled: true
@@ -1896,6 +1936,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 230
+      items: {ENDER_PEARL: 3}
 
   hard_copper_network:
     enabled: true
@@ -1986,6 +2027,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      items: {NAME_TAG: 1, GOLD_INGOT: 8}
 
   hard_harbor_route:
     enabled: true
@@ -2066,6 +2108,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 235
+      items: {DIAMOND: 3}
 
   hard_night_guard:
     enabled: true
@@ -2150,6 +2193,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      items: {EMERALD: 8}
 
   hard_vault_audit:
     enabled: true
@@ -2235,6 +2279,7 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 235
+      items: {GOLDEN_APPLE: 2}
 
   hard_grand_assembly:
     enabled: true
@@ -2352,3 +2397,4 @@ npc_quests:
             - {text: "Позже", action: CLOSE}
     rewards:
       money: 240
+      items: {DIAMOND: 2, EXPERIENCE_BOTTLE: 8}
